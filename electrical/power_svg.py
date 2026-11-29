@@ -363,11 +363,12 @@ def power_svg_iec():
 
 
 def power_svg_iec_def():
-    """Schematic C = A plus the deflate valve -Y1 on relay channel -K2 (PORT.B white, G1). Circuit diagram in IEC 60617 / IEC 61082 style: black orthogonal wiring on a 10 px grid, signal flow left to right,
+    """Schematic C (rev 29.11.2026): Unit 2Relay -K1 (relay 1 valve -Y1 on G1, relay 2 compressor on G2), sensor on G13 via -R1,
+    AUX1 voltage on G15, power in on 2 wires through the right gland, split inside on WAGO -X1 (+12 V) / -X2 (ground). Circuit diagram in IEC 60617 / IEC 61082 style: black orthogonal wiring on a 10 px grid, signal flow left to right,
     designators (-F1, -K1, -A1 ...), wire colour codes per IEC 60757 (RD, BK, YE, VT) with cross-section, junction dots,
     multi-conductor cables drawn as one line with a stroke and the conductor count, the box entry as terminal strip -X1."""
     W = 2
-    o = ['<svg viewBox="0 0 1100 910" style="color:var(--fg);max-width:1100px;margin:0 auto;background:#fff;border-radius:8px">',
+    o = ['<svg viewBox="0 0 1100 1040" style="color:var(--fg);max-width:1100px;margin:0 auto;background:#fff;border-radius:8px">',
          '<style>.d{font:700 12px var(--f);fill:#111}.n{font:12px var(--f);fill:#333}.c{font:11px var(--f);fill:#555}'
          '.w{stroke:#111;stroke-width:2;fill:none;stroke-linejoin:miter}.b{fill:#fff;stroke:#111;stroke-width:1.5}'
          '.box{fill:none;stroke:#111;stroke-width:1.2;stroke-dasharray:10 4 2 4}.t{fill:#fff;stroke:#111;stroke-width:1.5}</style>']
@@ -434,124 +435,175 @@ def power_svg_iec_def():
             o.append(f'<line x1="{x-6}" y1="{y+6}" x2="{x+6}" y2="{y-6}" stroke="#111" stroke-width="1.5"/>')
             lab(x, y - 9, str(n), "c")
 
-    # enclosure. Entries grouped exactly as they pass the two M12 glands in the lower end wall:
-    # -X1 = right gland (power + valve, 6 wires), -X5 = left gland (ARB violet + Grove 2 m to the sensor).
-    # All +12 V and ground splices (-X2, -X2a) are outside the box. Grove cables drawn as one line with the conductor count.
-    o.append('<rect x="290" y="40" width="760" height="760" class="box"/>')
-    lab(296, 34, "-A0  своя коробка 60×100×36", "d", "start")
-    # -X1: grounds 1-2 at one end, +12 V 3-6, valve 7 at the other end. Every splice is outside the box.
-    T = {1: 90, 2: 120, 3: 150, 4: 180, 5: 230, 6: 260, 7: 400, 8: 590}
-    G2 = 640                                   # -W2 Grove through the left gland
-    o.append(f'<rect x="270" y="{T[1]-16}" width="40" height="{T[6]-T[1]+32}" class="b"/>')
-    lab(264, T[1] - 22, "-X1", "d", "end"); lab(316, T[1] - 22, "ввод M12 правый: питание, 6 проводов (массы 1-2, +12 В 3-6)", "c", "start")
-    o.append(f'<rect x="270" y="{T[7]-16}" width="40" height="{G2-T[7]+32}" class="b"/>')
-    lab(264, T[7] - 22, "-X5", "d", "end"); lab(316, G2 + 34, "ввод M12 левый: выходы 7-8 (клапан, ARB) + датчик", "c", "start")
-    for k in range(1, 9):
-        y = T[k]
-        o.append(f'<circle cx="270" cy="{y}" r="3" class="t"/><circle cx="310" cy="{y}" r="3" class="t"/>')
-        lab(290, y + 4, str(k), "n")
-    o.append(f'<rect x="284" y="{G2-12}" width="12" height="24" fill="#555"/>')
+    def diode_up(x, y, des, right=True):   # current upwards: anode below, cathode (bar, stripe) on top
+        o.append(f'<polygon points="{x-8},{y+8} {x+8},{y+8} {x},{y-6}" class="b"/><line x1="{x-9}" y1="{y-7}" x2="{x+9}" y2="{y-7}" stroke="#111" stroke-width="2.5"/>')
+        if des:
+            lab(x + 14 if right else x - 14, y + 4, des, "d", "start" if right else "end")
 
-    def cab(*pts, n, at, vertical, c="BK"):
-        L(*pts, c=c, w=3); slash(*at, n, vertical)
+    def tvs_down(x, y):                # unidirectional TVS, cathode (bent bar) at the bottom
+        o.append(f'<polygon points="{x-8},{y-8} {x+8},{y-8} {x},{y+6}" class="b"/><line x1="{x-9}" y1="{y+7}" x2="{x+9}" y2="{y+7}" stroke="#111" stroke-width="2.5"/>')
+        o.append(f'<line x1="{x-9}" y1="{y+7}" x2="{x-9}" y2="{y+2}" stroke="#111" stroke-width="2"/><line x1="{x+9}" y1="{y+7}" x2="{x+9}" y2="{y+12}" stroke="#111" stroke-width="2"/>')
 
-    # ---- outside: -X2a ground splice (2 wires), -X2 +12 V splice after -F1 (4 wires) ----
-    L((110, T[1]), (267, T[1]), c="BK"); L((190, T[1]), (190, T[2]), (267, T[2]), c="BK"); dot(190, T[1])
-    L((110, T[1]), (110, T[1] + 8), c="BK"); ground(110, T[1] + 8)
-    lab(96, T[1] + 4, "масса 31", "d", "end"); lab(184, T[2] + 4, "-X2a", "c", "end")
-    lab(208, T[1] - 6, "BK 0.5", "c", "end")
-    lab(20, T[3] + 4, "AUX1", "d", "start"); L((60, T[3]), (267, T[3]), c="RD")
-    fuse_h(95, T[3], "", ""); lab(95, T[3] + 24, "-F1 3 A", "d")
-    L((170, T[3]), (170, T[6]), (267, T[6]), c="RD"); L((170, T[4]), (267, T[4]), c="RD"); L((170, T[5]), (267, T[5]), c="RD")
-    dot(170, T[3]); dot(170, T[4]); dot(170, T[5]); lab(178, T[3] + 20, "-X2", "c", "start")
-    lab(208, T[3] - 6, "RD 0.5", "c", "end")
-    # deflate valve -Y1 with its flyback diode -V3, ground at the manifold
-    VY = T[7]
-    L((60, VY), (267, VY), c="OG"); lab(126, VY - 6, "OG 0.5", "c", "end")
-    o.append(f'<rect x="20" y="{VY+20}" width="100" height="60" class="b"/>'); lab(26, VY + 14, "-Y1", "d", "start")
-    lab(70, VY + 44, "клапан 2W040-10", "d"); lab(70, VY + 60, "12 В, NC, Ø4", "c")
-    L((60, VY), (60, VY + 20), c="OG")
-    L((90, VY + 80), (90, VY + 90), c="BK")
-    L((140, VY), (140, VY + 26), c="OG"); diode_v(140, VY + 44, "-V3"); L((140, VY + 52), (140, VY + 90), (90, VY + 90), c="BK"); dot(140, VY); dot(140, VY + 90)
-    L((140, VY + 90), (240, VY + 90), (240, VY + 96), c="BK"); ground(240, VY + 96); lab(252, VY + 108, "31", "c", "start")
-    lab(20, VY + 112, "-V3 1N4007 на катушке", "c", "start")
-    # compressor -M1: AUX2 bypass diode -V2 and relay path diode -V1 meet at -X3 on the ARB violet wire
-    MY = T[8]
-    lab(20, MY - 56, "AUX2", "d", "start"); L((60, MY - 60), (170, MY - 60), (170, MY), c="VT")
-    diode_v(170, MY - 32, "-V2")
-    comp(20, MY - 30, 100, 60, "-M1", "ARB CKMTA12", "")
-    pinl(120, MY, "VT", "r")
-    L((123, MY), (267, MY), c="VT"); dot(170, MY)
-    diode_h(192, MY, ""); lab(178, MY + 24, "-V1", "d")
-    lab(162, MY + 18, "-X3", "c", "end")
-    lab(20, MY + 46, "внутри ARB: реле давления,", "c", "start"); lab(20, MY + 60, "2 реле 12 В 40 А", "c", "start")
-    # sensor -B1 on the 2 m Grove, connector -X6 at the sensor (3 conductors used, WH unused there)
-    S = {"+5V": 735, "GND": 765, "OUT": 795}
-    comp(20, 700, 100, 120, "-B1", "датчик", ""); lab(28, 812, "0–3,3 В", "c", "start")
-    for t, y in S.items():
-        pinl(120, y, t, "r")
-    # sensor pigtail goes straight into the -X8 pins, no own connector
-    L((281, G2 - 4), (201, G2 - 4), (201, S["GND"]), (123, S["GND"]), c="BK", w=2)
-    L((281, G2), (205, G2), (205, S["+5V"]), (123, S["+5V"]), c="RD", w=2)
-    L((281, G2 + 4), (209, G2 + 4), (209, S["OUT"]), (123, S["OUT"]), c="YE", w=2)
-    lab(250, 780, "-W2 Grove 2 м до -X8,", "c", "start"); lab(250, 794, "дальше хвост датчика", "c", "start")
+    def res_v(x, y, h=30):             # IEC resistor, vertical, centred at x, y
+        o.append(f'<rect x="{x-6}" y="{y-h/2}" width="12" height="{h}" class="b"/>')
 
-    # ---- inside ----
-    comp(820, 70, 200, 130, "-A1", "M5Stack DinMeter", "12 В → 5 В")
-    pinl(820, T[1], "GND"); pinl(820, T[4], "+12 V")
-    L((313, T[1]), (817, T[1]), c="BK"); L((313, T[4]), (817, T[4]), c="RD")
-    pinl(870, 200, "PORT.A"); pinl(970, 200, "PORT.B")
-    # -A3 voltage module: own BK / RD from -X1 2 and 3, output S on G15 (the white conductor of -W2, cut off in the box at -X6a)
-    comp(560, 105, 160, 62, "-A3", "", ""); lab(650, 124, "модуль 0–25 В", "c")
-    pinl(560, T[2], "GND"); pinl(560, T[3], "VCC"); pinl(720, 135, "S", "r")
-    L((313, T[2]), (557, T[2]), c="BK"); L((313, T[3]), (557, T[3]), c="RD")
-    # G15 = white conductor of -W2 from PORT.A, cut off at -X6a just below the plug and led to S
-    grove4([(870, 203), (870, 222)], order=("WH", "YE", "RD", "BK"))
-    L((864, 222), (760, 222), (760, 135), (723, 135), c="WH", w=2.5); dot(864, 222)
-    lab(856, 238, "-X6a", "c", "end"); lab(770, 214, "WH = G15", "c", "start")
-    lab(620, 198, "делитель 1:5, 14,4 В → 2,9 В на G15", "c")
-    # -W2 from PORT.A: BK RD YE (G13) to the sensor through the left gland
-    grove4([(869, 222), (869, G2), (313, G2)], order=("YE", "RD", "BK"))
-    lab(880, 470, "-W2: YE G13 = давление", "c", "start")
-    lab(880, 486, "WH отрезана у -X6a, к датчику не идёт", "c", "start")
-    # -K1 Unit 2Relay, contacts drawn detached: relay 1 (valve) inside, relay 2 (compressor) around it.
-    # Each relay A gets its own +12 V wire from -X2 outside the box, no jumper inside.
-    o.append('<rect x="380" y="212" width="160" height="134" class="box"/>'); lab(460, 362, "-K1 Unit 2Relay, 2 × 8 A", "d")
-    A2, A1, B1, B2 = T[5], T[6], 290, 330
-    for y, t in ((A2, "A2"), (A1, "A1"), (B1, "B1"), (B2, "B2")):
-        o.append(f'<circle cx="400" cy="{y}" r="3" class="t"/>'); lab(408, y - 4, t, "n", "start")
-    o.append(f'<line x1="403" y1="{A1}" x2="432" y2="{A1}" stroke="#111" stroke-width="2"/><line x1="432" y1="{A1}" x2="452" y2="{B1-10}" stroke="#111" stroke-width="2"/>'
-             f'<line x1="403" y1="{B1}" x2="458" y2="{B1}" stroke="#111" stroke-width="2"/><line x1="458" y1="{B1}" x2="458" y2="{B1-8}" stroke="#111" stroke-width="2"/>')
-    o.append(f'<line x1="403" y1="{A2}" x2="478" y2="{A2}" stroke="#111" stroke-width="2"/><line x1="478" y1="{A2}" x2="500" y2="{A2+20}" stroke="#111" stroke-width="2"/>'
-             f'<line x1="403" y1="{B2}" x2="506" y2="{B2}" stroke="#111" stroke-width="2"/><line x1="506" y1="{B2}" x2="506" y2="{A2+22}" stroke="#111" stroke-width="2"/>')
-    lab(548, 262, "-K1.1 реле 1: клапан", "c", "start"); lab(548, 330, "-K1.2 реле 2: компрессор", "c", "start")
-    L((313, A2), (397, A2), c="RD"); L((313, A1), (397, A1), c="RD")
-    L((397, B1), (335, B1), (335, T[7]), (313, T[7]), c="OG")
-    L((397, B2), (350, B2), (350, T[8]), (313, T[8]), c="VT")
-    grove4([(970, 203), (970, 300), (543, 300)])
-    o.append('<circle cx="540" cy="300" r="3" class="t"/>'); lab(720, 284, "-W1 Grove 5 см: WH G1 → реле 1, YE G2 → реле 2", "c")
+    def wago(x, y0, slots, name, sub):
+        """Lever terminal: one bar, every slot bridged inside. slots = y of each lever."""
+        o.append(f'<rect x="{x}" y="{y0}" width="32" height="{slots[-1]-y0+12}" class="b"/>')
+        o.append(f'<line x1="{x+16}" y1="{slots[0]}" x2="{x+16}" y2="{slots[-1]}" stroke="#111" stroke-width="2"/>')
+        for y in slots:
+            o.append(f'<circle cx="{x+16}" cy="{y}" r="2.5" fill="#111"/><circle cx="{x}" cy="{y}" r="3" class="t"/><circle cx="{x+32}" cy="{y}" r="3" class="t"/>')
 
-    # connectors on the pigtails out of the glands (~20 cm): the box unplugs from the car harness, the glands stay
+    # enclosure -A0, DinMeter stays inside. Right gland: power in, 2 wires. Left gland: outputs VT, OG + Grove 2 m to the sensor.
+    o.append('<rect x="290" y="40" width="760" height="820" class="box"/>')
+    lab(296, 34, "-A0  своя коробка 60×100×36, DinMeter внутри", "d", "start")
+
     def conn(x, y0, y1, top, bottom, sub=""):
         o.append(f'<rect x="{x}" y="{y0}" width="16" height="{y1-y0}" fill="var(--bg,#fff)" stroke="#111" stroke-width="1.5"/>')
         o.append(f'<line x1="{x+8}" y1="{y0}" x2="{x+8}" y2="{y1}" stroke="#111" stroke-width="1" stroke-dasharray="3 3"/>')
         if top: lab(x + 8, y0 - 8, top, "d")
         if bottom: lab(x + 8, y1 + 15, bottom, "d" if not sub else "c")
         if sub: lab(x + 8, y1 + 28, sub, "c")
-    conn(128, T[1] - 12, T[3] + 12, "-X7", "2P")                                   # input: car side of the box splices
-    conn(214, T[7] - 12, T[7] + 12, "", "-X8:2")                                   # manifold 4P, drawn detached: pin 1 OG
-    conn(214, G2 - 12, G2 + 12, "-X8:3-5", "")                                     # pins 2-4 RD +5 V, BK GND, YE signal
-    conn(214, T[8] - 12, T[8] + 12, "-X8:1", "")                                  # compressor VT
-    for i, t in enumerate(("-X7 вход 2P: RD +12 В, BK масса. Сплайсы -X2 / -X2a за ним, на хвосте коробки",
-                           "-X8 выход 5P, по порядку: 1 VT ARB, 2 OG клапан, 3 RD +5 В, 4 BK GND, 5 YE сигнал (сигнал с краю, рядом только масса)",
-                           "За папой -X8 жгут делится: VT к ARB (-V1 / -V2 там), OG к клапану, датчик хвостом. Масса клапана на шпильку",
-                           "Разъёмы: набор герморазъёмов 1-6 pin, хвосты ~20 см из гермовводов, коробка отключается от жгута")):
-        lab(20, 852 + i * 15, t, "c", "start")
+
+    def gland(y0, y1):
+        o.append(f'<rect x="284" y="{y0}" width="12" height="{y1-y0}" fill="#555"/>')
+
+    # ---- power in: AUX1 -> -F1 -> -X7 2P -> right gland, 2 wires ----
+    GB, GR = 100, 130                          # BK and RD through the right gland
+    L((110, GB), (281, GB), c="BK"); L((110, GB), (110, GB + 6), c="BK"); ground(110, GB + 6)
+    lab(98, GB + 4, "масса 31", "d", "end"); lab(266, GB - 6, "BK 0.5", "c", "end")
+    lab(20, GR + 4, "AUX1", "d", "start"); L((60, GR), (281, GR), c="RD")
+    fuse_h(95, GR, "", ""); lab(95, GR + 24, "-F1 3 A", "d")
+    lab(266, GR - 6, "RD 0.5", "c", "end")
+    conn(196, GB - 12, GR + 12, "-X7", "2P")
+    gland(GB - 10, GR + 10)
+    lab(300, 58, "ввод M12 правый: 2 провода, RD +12 В и BK масса", "c", "start")
+
+    # ---- inside: -X2 WAGO 221-413 (ground), -X1 WAGO 221-415 (+12 V) ----
+    WX = 400
+    S2 = [80, 100, 120]                        # DinMeter GND, in, module GND
+    S1 = [150, 170, 190, 210, 230]             # in, module VCC, DinMeter +12 V, K1 A2, K1 A1
+    wago(WX, 68, S2, "-X2", "")
+    wago(WX, 138, S1, "-X1", "")
+    lab(392, 80, "-X2", "d", "end"); lab(392, 94, "WAGO 221-413", "c", "end")
+    lab(392, 178, "-X1", "d", "end"); lab(392, 192, "WAGO 221-415", "c", "end"); lab(392, 206, "+12 В", "c", "end")
+    L((296, GB), (397, GB), c="BK")
+    L((296, GR), (320, GR), (320, S1[0]), (397, S1[0]), c="RD")
+
+    # DinMeter -A1
+    comp(820, 60, 200, 175, "-A1", "M5Stack DinMeter", "12 В → 5 В")
+    DG, DP = S2[0], S1[2]
+    pinl(820, DG, "GND"); pinl(820, DP, "+12 V")
+    L((435, DG), (817, DG), c="BK"); L((435, DP), (817, DP), c="RD")
+    for x, t in ((870, "PORT.A"), (970, "PORT.B")):
+        o.append(f'<circle cx="{x}" cy="235" r="3" class="t"/>'); lab(x, 225, t, "n")
+    # -V4 TVS across the DinMeter terminal, cathode to +12 V
+    TX = 800
+    L((TX, DG), (TX, DP), c="BK", w=2); dot(TX, DG); dot(TX, DP)
+    o.append(f'<rect x="{TX-3}" y="{(DG+DP)/2-14}" width="6" height="28" fill="#fff"/>')
+    tvs_down(TX, (DG + DP) / 2)            # cathode to +12 V (below), anode to GND
+    lab(788, 131, "-V4", "d", "end"); lab(788, 146, "1.5KE27A", "c", "end")
+
+    # -A3 voltage module 0-25 V
+    MX0, MX1 = 500, 690
+    o.append(f'<rect x="{MX0}" y="108" width="{MX1-MX0}" height="74" class="b"/>')
+    pinl(MX0, S2[2], "GND"); pinl(MX0, S1[1], "VCC"); pinl(MX1, 145, "S", "r")
+    lab(595, 136, "-A3  модуль 0–25 В", "d"); lab(595, 151, "делитель 1:5", "c"); lab(595, 165, "14,4 В → 2,9 В на G15", "c")
+    L((435, S2[2]), (MX0 - 3, S2[2]), c="BK"); L((435, S1[1]), (MX0 - 3, S1[1]), c="RD")
+
+    # PORT.A Grove: WH cut at -X6a and led to S (G15); RD BK YE on as -W2 to the sensor
+    WY = 262
+    grove4([(870, 238), (870, WY)], order=("WH", "RD", "BK", "YE"))
+    L((864, WY), (715, WY), (715, 145), (MX1 + 3, 145), c="WH", w=2.5); dot(864, WY)
+    lab(856, WY + 16, "-X6a", "c", "end"); lab(724, WY - 6, "WH = G15", "c", "start")
+    # -R1 10 kOhm in series in YE near PORT.A, -C1 100 nF optional from the G13 side to GND
+    G2 = 436                                    # -W2 level at the left gland
+    for c, x in (("RD", 868), ("BK", 872)):
+        L((x, WY), (x, G2 + (-4 if c == "RD" else 0)), c=c, w=2)
+    RX = 910
+    L((876, WY), (876, 335), (RX, 335), (RX, 345), c="YE", w=2)
+    res_v(RX, 360, 30)
+    L((RX, 375), (RX, 390), (876, 390), (876, G2 + 4), c="YE", w=2)
+    lab(922, 357, "-R1", "d", "start"); lab(922, 371, "10 кОм", "c", "start")
+    dot(RX, 340)
+    o.append(f'<polyline fill="none" stroke="#111" stroke-width="1.5" stroke-dasharray="4 3" points="{RX},{340} 1000,340 1000,353"/>')
+    o.append('<line x1="988" y1="353" x2="1012" y2="353" stroke="#111" stroke-width="2"/><line x1="988" y1="360" x2="1012" y2="360" stroke="#111" stroke-width="2"/>')
+    o.append('<polyline fill="none" stroke="#111" stroke-width="1.5" stroke-dasharray="4 3" points="1000,360 1000,372"/>')
+    ground(1000, 372)
+    lab(1000, 400, "-C1 100 нФ", "d"); lab(1000, 414, "по желанию", "c")
+    L((868, G2 - 4), (296, G2 - 4), c="RD", w=2); L((872, G2), (296, G2), c="BK", w=2); L((876, G2 + 4), (296, G2 + 4), c="YE", w=2)
+    lab(600, 470, "-W2 Grove 2 м: YE G13 = давление", "c", "start")
+    lab(600, 486, "через -R1 у PORT.A", "c", "start")
+    lab(600, 502, "WH отрезана у -X6a, к датчику не идёт", "c", "start")
+
+    # -K1 Unit 2Relay
+    KX = 460
+    o.append(f'<rect x="{KX-20}" y="198" width="160" height="148" class="box"/>'); lab(KX + 60, 364, "-K1 Unit 2Relay, 2 × 8 A", "d")
+    A2, A1, B1, B2 = S1[3], S1[4], 290, 330
+    for y, t in ((A2, "A2"), (A1, "A1"), (B1, "B1"), (B2, "B2")):
+        o.append(f'<circle cx="{KX}" cy="{y}" r="3" class="t"/>'); lab(KX + 8, y - 4, t, "n", "start")
+    o.append(f'<line x1="{KX+3}" y1="{A1}" x2="{KX+32}" y2="{A1}" stroke="#111" stroke-width="2"/><line x1="{KX+32}" y1="{A1}" x2="{KX+52}" y2="{B1-10}" stroke="#111" stroke-width="2"/>'
+             f'<line x1="{KX+3}" y1="{B1}" x2="{KX+58}" y2="{B1}" stroke="#111" stroke-width="2"/><line x1="{KX+58}" y1="{B1}" x2="{KX+58}" y2="{B1-8}" stroke="#111" stroke-width="2"/>')
+    o.append(f'<line x1="{KX+3}" y1="{A2}" x2="{KX+78}" y2="{A2}" stroke="#111" stroke-width="2"/><line x1="{KX+78}" y1="{A2}" x2="{KX+100}" y2="{A2+20}" stroke="#111" stroke-width="2"/>'
+             f'<line x1="{KX+3}" y1="{B2}" x2="{KX+106}" y2="{B2}" stroke="#111" stroke-width="2"/><line x1="{KX+106}" y1="{B2}" x2="{KX+106}" y2="{A2+22}" stroke="#111" stroke-width="2"/>')
+    lab(608, 274, "-K1.1 реле 1: клапан", "c", "start"); lab(608, 360, "-K1.2 реле 2: компрессор", "c", "start")
+    L((435, A2), (KX - 3, A2), c="RD"); L((435, A1), (KX - 3, A1), c="RD")
+    OGY, VTY = 400, 416
+    L((KX - 3, B1), (375, B1), (375, OGY), (296, OGY), c="OG")
+    L((KX - 3, B2), (390, B2), (390, VTY), (296, VTY), c="VT")
+    grove4([(970, 238), (970, 300), (603, 300)])
+    o.append('<circle cx="600" cy="300" r="3" class="t"/>'); lab(620, 322, "-W1 Grove 5 см:", "c", "start"); lab(620, 336, "WH G1 → реле 1, YE G2 → реле 2", "c", "start")
+    gland(OGY - 10, G2 + 12)
+    lab(306, 470, "ввод M12 левый: VT, OG + Grove 2 м", "c", "start")
+
+    # ---- outside, outputs: -X8 2P (1 VT, 2 OG) ----
+    conn(228, OGY - 12, VTY + 10, "-X8 2P", "")
+    L((228, OGY), (60, OGY), (60, 425), c="OG"); L((281, OGY), (244, OGY), c="OG"); lab(150, OGY - 6, "OG 0.5", "c", "end")
+    # deflate valve -Y1, -V3 across the coil: stripe (cathode) on OG, anode on ground
+    o.append('<rect x="20" y="425" width="110" height="50" class="b"/>'); lab(26, 421, "-Y1", "d", "start")
+    lab(75, 446, "клапан 2W040-10", "d"); lab(75, 462, "12 В, NC, Ø4", "c")
+    L((150, OGY), (150, 440), c="OG"); diode_up(150, 448, "-V3"); L((150, 456), (150, 490), (70, 490), (70, 475), c="BK"); dot(150, OGY)
+    L((100, 490), (100, 494), c="BK"); ground(100, 494); dot(100, 490)
+    lab(20, 520, "-V3 1N4007, полоска к OG", "c", "start")
+    # compressor -M1: relay path -V1 and AUX2 bypass -V2 meet at -X3 on the ARB violet wire
+    MY = 620
+    L((281, VTY), (244, VTY), c="VT"); L((228, VTY), (222, VTY), (222, MY), (140, MY), c="VT")
+    lab(20, 538, "своя цепь, предохранитель", "c", "start"); lab(20, 552, "по своей схеме, F2 здесь нет", "c", "start")
+    lab(20, 569, "AUX2", "d", "start"); L((60, 565), (165, 565), (165, MY), c="VT")
+    diode_v(165, 590, "-V2")
+    o.append(f'<rect x="20" y="{MY-26}" width="100" height="60" class="b"/>'); lab(26, MY - 32, "-M1", "d", "start")
+    lab(70, MY - 8, "ARB CKMTA12", "d")
+    pinl(120, MY + 14, "VT", "r"); L((123, MY + 14), (140, MY + 14), (140, MY), c="VT"); dot(165, MY)
+    diode_h(195, MY, ""); lab(195, MY + 24, "-V1", "d"); lab(165, MY + 22, "-X3", "c")
+    lab(20, MY + 50, "внутри ARB: реле давления,", "c", "start"); lab(20, MY + 64, "2 реле 12 В 40 А", "c", "start")
+
+    # sensor -B1 on the end of the 2 m Grove, own connector -X6 JWPF 3P
+    S = {"+5V": 755, "GND": 785, "OUT": 815}
+    o.append('<rect x="20" y="725" width="100" height="120" class="b"/>'); lab(26, 719, "-B1", "d", "start")
+    lab(64, 744, "датчик", "d"); lab(28, 838, "0–3,3 В", "c", "start")
+    for t, y in S.items():
+        pinl(120, y, t, "r")
+    conn(170, 741, 829, "-X6", "JWPF 3P")
+    L((123, S["+5V"]), (170, S["+5V"]), c="RD", w=2); L((123, S["GND"]), (170, S["GND"]), c="BK", w=2); L((123, S["OUT"]), (170, S["OUT"]), c="YE", w=2)
+    L((281, G2 - 4), (254, G2 - 4), (254, S["+5V"]), (186, S["+5V"]), c="RD", w=2)
+    L((281, G2), (258, G2), (258, S["GND"]), (186, S["GND"]), c="BK", w=2)
+    L((281, G2 + 4), (262, G2 + 4), (262, S["OUT"]), (186, S["OUT"]), c="YE", w=2)
+    lab(248, 700, "-W2", "c", "end")
+    lab(178, 859, "1 RD · 2 BK · 3 YE", "c")
+
+    notes = ("-X7 вход 2P: 1 RD +12 В после -F1, 2 BK масса. Правый ввод M12: только эти 2 провода, деление внутри на WAGO.",
+             "-X1 WAGO 221-415 (+12 В): вход, DinMeter, модуль VCC, K1 A1, K1 A2. -X2 WAGO 221-413 (масса): вход, DinMeter, модуль GND.",
+             "-X8 выход 2P: 1 VT к ARB (через -V1, -X3), 2 OG к клапану. Левый ввод M12: VT, OG и Grove 2 м. Масса клапана на шпильку у манифолда.",
+             "-X6 JWPF 3P на конце Grove 2 м у датчика: 1 RD +5 В, 2 BK GND, 3 YE сигнал. -R1 10 кОм в YE у PORT.A, -C1 по желанию.",
+             "-V4 1.5KE27A на клеммах DinMeter после -F1: гасит выбросы, при переполюсовке сжигает -F1. AUX2 и -V2 по своей схеме, без F2.",
+             "Разъёмы -X7, -X8 из набора герморазъёмов, хвосты ~20 см из гермовводов, коробка отключается от жгута.")
+    for i, t in enumerate(notes):
+        lab(20, 892 + i * 15, t, "c", "start")
 
     # title block
-    o.append('<rect x="650" y="845" width="400" height="44" class="b"/>')
-    lab(660, 863, "Wrangler Air · электросхема C: спуск и напряжение", "d", "start")
-    lab(660, 881, "IEC 60617 / IEC 61082 · цвета IEC 60757 · лист 1/1", "c", "start")
+    o.append('<rect x="650" y="985" width="400" height="44" class="b"/>')
+    lab(660, 1003, "Wrangler Air · электросхема C: спуск и напряжение", "d", "start")
+    lab(660, 1021, "IEC 60617 / IEC 61082 · цвета IEC 60757 · лист 1/1 · ред. 29.11.2026", "c", "start")
     o.append("</svg>")
     return "".join(o)
 

@@ -1,48 +1,42 @@
-# DinMeter harness: colours
+# Проводка DinMeter (схема C, ред. 29.11.2026)
 
-DinMeter sits in its pod on the tunnel side wall, the board box sits by the compressor.
-Everything is ordered in one place, Galaxus.ch, no soldering:
+DinMeter стоит в коробке -A0 вместе с Unit 2Relay и модулем 0-25 V. Схема: `electrical/power_schematic_def.png`, разъёмы: `electrical/connectors_pinout.png`, закупка: [bom.md](bom.md).
 
-| Part | Galaxus | Price |
+## Питание
+
+| Откуда | Куда | Провод |
 |---|---|---|
-| M5Stack DinMeter (StampS3) | [45362449](https://www.galaxus.ch/en/s1/product/m5stack-m5dinmeter-with-m5stamps3-single-board-computer-kits-45362449) | CHF 39.90 |
-| M5Stack Grove cable 200 cm | [24083800](https://www.galaxus.ch/en/s1/product/m5stack-cable-4-pin-grove-200-cm-single-board-computer-kits-24083800) | CHF 8.05 |
-| Donau single flex wire 0.25 mm², 10 m, orange | [21479733](https://www.galaxus.ch/en/s4/product/donau-single-flex-wire-025-10m-orange-10-m-cable-conductors-21479733) | CHF 7.35 |
-| Donau single flex wire 0.25 mm², 10 m, blue | [21479728](https://www.galaxus.ch/en/s4/product/donau-single-flex-wire-025-10m-blue-10-m-cable-conductors-21479728) | ≈ CHF 7.35 |
+| AUX1 → -F1 3 A → -X7:1 → правый ввод | -X1 WAGO 221-415, вход | RD 0,5 |
+| масса 31 → -X7:2 → правый ввод | -X2 WAGO 221-413, вход | BK 0,5 |
+| -X1 | DinMeter +12 V, модуль 0-25 V VCC, K1 A1, K1 A2 | RD |
+| -X2 | DinMeter GND, модуль 0-25 V GND | BK |
 
-The Grove plug goes into PORT.B, the cable runs 2 m to the board box, the far end is cut off and the 4 wires go into the terminals.
-Orange and blue run beside it from the green power plug to J2b. Grove cable and power wires are held together by cable ties every 15 cm.
-The Grove plug passes through the 10.7 × 5.4 slot in the back of the pod; the green power plug stays inside the pod.
+Через правый ввод M12 только эти 2 провода. TVS -V4 1.5KE27A прямо на клеммах DinMeter, катод к +12 V.
 
-PORT.A (G13, K4, deflate valve) is not used yet. A second Grove cable can be added later the same way.
+## Grove
 
-## Harness colours
+| Гнездо | Кабель | Жила | Вывод | Куда |
+|---|---|---|---|---|
+| PORT.A | -W2 Grove 2 м | BK | GND | -X6:2 GND датчика |
+| PORT.A | | RD | +5 V | -X6:1 +5 V датчика |
+| PORT.A | | YE | G13 | через -R1 10 кОм (в коробке у PORT.A) на -X6:3 сигнал; -C1 100 нФ G13-GND по желанию |
+| PORT.A | | WH | G15 | отрезана у -X6a, на выход S модуля 0-25 V (делитель 1:5) |
+| PORT.B | -W1 Grove 5 см | WH | G1 | реле 1 (K1.1) → клапан -Y1, OG |
+| PORT.B | | YE | G2 | реле 2 (K1.2) → компрессор ARB, VT |
 
-| Wire | Signal | Pod end | Board end |
-|---|---|---|---|
-| Grove red | +5V from the DinMeter to the board (sensor supply) | PORT.B | J2 row 2 (5V) |
-| Grove white | G1, sensor signal (analogue) | PORT.B | J2 row 4 (G1) |
-| Grove yellow | G2, K1 control (compressor relay, later the inflate valve) | PORT.B | J2 row 6 (G2) |
-| Grove black | GND, signal ground | PORT.B | J2b row 10 (GND) |
-| **orange 0.25** | +12V AUX1, DinMeter supply | green power terminal "+" (upper) | J2b row 12 (+12V) |
-| **blue 0.25** | DinMeter supply return | green power terminal "−" (lower) | J2b row 14 (DC−) |
+-W2 выходит через левый ввод M12 вместе с VT и OG. -X6 JST JWPF 3P у датчика: 1 RD, 2 BK, 3 YE.
 
-Power is orange and blue so it can never be mixed up with the red/black of the Grove (5V and GND).
-The green power terminal is the 2-pin pluggable screw plug (2.54 mm) that comes in the DinMeter box.
+## Имена в прошивке
 
-## Not connected in stage 1-2
+| Схема | Прошивка | Вывод |
+|---|---|---|
+| K1.1 реле 1, клапан | K4 / VALVE | G1 |
+| K1.2 реле 2, компрессор | K1 | G2 |
+| датчик | давление | G13 |
+| модуль 0-25 V | AUX1 | G15 |
 
-| Where | Why |
-|---|---|
-| DinMeter PORT.A | deflate valve not fitted yet |
-| J2 row 8 (G13) | same; the firmware keeps G13 LOW |
-| J1 row 13 (→K4) | same |
+## Правила
 
-## Rules
-
-- One wire per terminal hole. Thin wires (Grove, 0.25 mm²): strip 8 mm, fold the strands back once, then clamp.
-- The M5 Grove cable has no latch: secure the plug in PORT.B with a dab of hot glue.
-- No joins in the pod. Strain relief: tie the Grove cable and the power wires to the anchor inside the cover with a 2.5 mm cable tie, leave a 3-4 cm slack loop to PORT.B, then the harness leaves through the 10.7 × 5.4 Grove slot in the back of the pod. Only the Grove plug goes through; the power wires are clamped into the green screw plug inside the pod.
-- Label both ends "M5".
-
-Grove cable colours are not always standard on third-party cables. Go by the pin position (pin 1 GND, 2 5V, 3 yellow pin G2, 4 white pin G1, as printed on the DinMeter), not by the colour of a bought cable. The M5Stack cable is standard.
+- В каждое место WAGO один провод. Тонкие жилы Grove в WAGO не заводим.
+- Grove без защёлки: штекер в PORT.A / PORT.B закрепить каплей термоклея.
+- Цвета Grove у сторонних кабелей бывают другими: проверять по номеру контакта (1 GND, 2 +5 V, 3 жёлтый, 4 белый, как на DinMeter), раскладка гнёзд в [pinout.md](pinout.md).

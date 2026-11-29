@@ -59,7 +59,7 @@ Grove: реле на 5 см, ADC на 10 см (расстояние до PORT.A 
 |---|---|---|---|---|
 | Датчик давления 5 V, **G1/8 (BSPP)**, керамика, кабель | 1+1 | 0-1.2Mpa, output 0-3.3V (основной) и output 0.5-4.5V (запасной, через ADC) | 15.28 + 15.32 | [item](https://www.aliexpress.com/item/1005004559608411.html) |
 | Grove кабель 2 м, PORT.A → датчик | 1 | 200cm-1pcs | 2.56 | [item](https://www.aliexpress.com/item/1005003297438723.html) |
-| Разъём JST JWPF 3P (уже заказан, теперь запас: датчик заходит прямо в -X8, 21.11) | 10 комплектов | 3P whole set | 7.63 | [item](https://www.aliexpress.com/item/1005009147794864.html) |
+| Разъём JST JWPF 3P (с 29.11 снова нужен: -X6 у датчика на конце Grove 2 м) | 10 комплектов | 3P whole set | 7.63 | [item](https://www.aliexpress.com/item/1005009147794864.html) |
 | Клещи IWISS IWS-2820 для открытых пинов AWG 28-20 (JWPF, JST, Dupont) | 1 | IWS-2820 | 17.19 | [item](https://www.aliexpress.com/item/1005004251797726.html) |
 | Шайба бондовая (Dowty) 1/8 BSP | 20 шт | 1/8 inch BSP | 2.63 | [item](https://www.aliexpress.com/item/1005010400290817.html) |
 | Клещи для гильз HSC8 6-6A с набором гильз | 1 | 400PCs | 14.04 | [item](https://www.aliexpress.com/item/1005008064207855.html) |
@@ -77,9 +77,9 @@ Grove: реле на 5 см, ADC на 10 см (расстояние до PORT.A 
 | Модуль контроля напряжения 0-25 V (делитель 30k/7,5k, 1:5), на G15 | 1 | | 0.90 | [item](https://de.aliexpress.com/item/1005006781914705.html) (вариант: [0.67](https://de.aliexpress.com/item/1005006962265080.html)) |
 
 Уже есть из прошлых заказов: Grove 5 см, 1N4007 (диод на катушку клапана), бондовая шайба 1/8, PTFE, кольцевой наконечник (масса клапана у манифолда),
-провод OG (клапан) и BK. Ввод M12 тот же: оранжевый идёт вместе с питанием (4 провода ≈ 4,5 мм, ввод 3-6,5 мм).
+провод OG (клапан) и BK. Ввод M12 тот же. С 29.11 оранжевый через ввод питания не идёт: он в левом вводе вместе с VT и Grove, в правом только RD и BK.
 Mini 3A Relay из первого заказа остаётся запасным.
-Модуль 0-25 V: на дне справа на 3M VHB, VCC и GND своими проводами от сплайсов снаружи коробки (-X2 / -X2a), выход S на белую жилу G15 кабеля Grove от PORT.A (перерезать сразу у разъёма PORT.A, соединитель с припоем -X6a). Чертёж: box_cust_def.png, схема: power_schematic_def.png.
+Модуль 0-25 V: на дне справа на 3M VHB, VCC и GND своими проводами от WAGO -X1 / -X2 внутри коробки (с 29.11), выход S на белую жилу G15 кабеля Grove от PORT.A (перерезать сразу у разъёма PORT.A, соединитель с припоем -X6a). Чертёж: box_cust_def.png, схема: power_schematic_def.png.
 Монтаж: ниппель в свободный порт 1/8 BSPP манифолда на бондовой шайбе, клапан на ниппель (PTFE на 3/8), глушитель на выход клапана.
 
 ## Пневматика (решено 18.11.2026)
@@ -104,4 +104,18 @@ Mini 3A Relay из первого заказа остаётся запасным
 |---|---|---|---|
 | Набор герморазъёмов 1-6 pin, 254PCS: 1P ×8, 2P ×6, 3P ×4, 4P ×5 пар, по 52 контакта | 1 | 14.11 | [заказан 19.11](https://www.aliexpress.com/item/1005005818016241.html) |
 
-Используются: -X7 вход 2P (из набора) и -X8 выход 5P: в наборе 5P нет, пара отдельно ([AMP Super Seal 5P, 2 комплекта, CHF 1.62](https://de.aliexpress.com/item/32954133958.html), в корзине). Компрессор, клапан и датчик своими хвостами прямо в папу -X8. Распиновка, мама и папа: electrical/connectors_pinout.png.
+Используются (с 29.11): -X7 вход 2P и -X8 выход 2P (1 VT, 2 OG), оба из набора; датчик на своём -X6 [JST JWPF 3P](https://www.aliexpress.com/item/1005009147794864.html) на конце Grove 2 м. Пара [AMP Super Seal 5P](https://de.aliexpress.com/item/32954133958.html) больше не нужна (из корзины убрать). Распиновка, мама и папа: electrical/connectors_pinout.png.
+
+## Добавить (29.11)
+
+По ревизии схемы C (decisions.md, 29.11.2026).
+
+| Позиция | Кол-во | Зачем | Цена | Ссылка |
+|---|---|---|---|---|
+| WAGO 221-415 (5 мест) и 221-413 (3 места) | 1 + 1 | -X1 +12 В и -X2 масса внутри коробки | набор или поштучно в любом строймаркете | [набор WAGO 61 шт, BerryBase](https://www.berrybase.ch/wago-klemmen-set-61-teilig-27x-221-412-20x-221-413-14x-221-415) |
+| Резистор 10 кОм, металлоплёночный, 0,6 Вт | 1 | -R1 в YE (G13) у PORT.A | | [BerryBase](https://www.berrybase.ch/en/metal-film-resistor-10.0-kohm-0.6w-1-0207-axial-through-hole-mounting) |
+| TVS 1.5KE27A, однонаправленный, DO-201 | 1 | -V4 на клеммах DinMeter | | [Distrelec](https://www.distrelec.ch/de/tvs-diode-unidirektional-23-1v-40-5a-do-201-littelfuse-5ke27a/p/30262554) |
+| M5Stack Unit 2Relay (U131) с Grove 20 см | 1 | стенд раньше посылки AliExpress (9-18.12) | 6.80 | [BerryBase](https://www.berrybase.ch/en/m5stack-2-channel-spst-relay-unit) |
+| Seeed Grove без защёлки 20 см, 5 шт | 1 | Grove к реле на стенде | 2.25 | [BerryBase](https://www.berrybase.ch/en/seeed-grove-universal-4-pin-cable-non-fixing-20cm-pack-of-5) |
+
+Конденсатор -C1 100 нФ по желанию. [Super Seal 5P](https://de.aliexpress.com/item/32954133958.html) больше не нужен, оранжевый провод через ввод питания не идёт.

@@ -2,6 +2,23 @@
 
 Журнал решений, чтобы с любого компьютера было видно, где мы. Новое сверху.
 
+## 29.11.2026 Ревизия схемы C по ревью
+
+DinMeter остаётся в коробке -A0 (перенос в ручку пока не делаем). Схема `electrical/power_schematic_def.png`, разъёмы `electrical/connectors_pinout.png`.
+
+| # | Что | Почему |
+|---|---|---|
+| 1 | -V3 1N4007 на катушке клапана развёрнут: полоска (катод) к OG, анод на массу | был нарисован в прямом направлении, это КЗ OG на массу при включении клапана |
+| 2 | AUX2 и -V2 остаются на схеме (AUX2 → -V2 → -X3 VT ARB вместе с -V1 от реле), AUX2 помечен как своя цепь, F2 на этой схеме нет | чтобы не забыть второй диод; предохранитель AUX2 по своей схеме |
+| 3 | -R1 10 кОм последовательно в YE (G13) внутри коробки у PORT.A; -C1 100 нФ от G13 на GND по желанию | защита входа АЦП от выбросов на 2 м провода |
+| 4 | Через правый ввод M12 только 2 провода (RD +12 В после -F1, BK масса). Внутри -X1 WAGO 221-415 (+12 В: вход, DinMeter, модуль VCC, K1 A1, K1 A2) и -X2 WAGO 221-413 (масса: вход, DinMeter, модуль GND). Прежние клеммник -X1 и сплайсы -X2 / -X2a убраны | тонкий жгут через ввод, ввод уплотняется, разборно без пайки |
+| 5 | TVS -V4 1.5KE27A (однонаправленный) на клеммах DinMeter +12 В / GND, катод к +12 В, после -F1 | гасит выбросы load dump; при переполюсовке проводит и сжигает -F1 |
+| 6 | -X8 5P заменён на -X8 2P из набора (1 VT ARB, 2 OG клапан) через левый ввод; датчик на своём -X6 JST JWPF 3P на конце Grove 2 м (1 RD +5 В, 2 BK GND, 3 YE сигнал). WH Grove отрезана у -X6a и идёт на G15, модуль S → G15 как раньше | жилы Grove 28 AWG: контакты JWPF под AWG 22-28, Super Seal 5P (0,5-1,5 мм²) тонкую жилу не обжимает и не уплотняет |
+| 7 | Масса клапана на шпильку у манифолда, без изменений | короткий путь тока катушки, не через коробку |
+
+- Заменяет решения 19.11 (сплайсы снаружи коробки, 6 проводов через правый ввод) и 21.11 (один -X8 5P, -X6 убран). Пара Super Seal 5P больше не нужна, оранжевый провод через ввод питания не идёт.
+- Названия: в прошивке реле называются K1 / K4, на схеме K1.2 / K1.1. Соответствие: K1.1 = клапан = G1 (в прошивке K4 / VALVE), K1.2 = компрессор = G2 (в прошивке K1). Прошивку не меняем.
+
 ## 19.11.2026 (графики работ)
 
 - **Каждая работа пишется в файл** `/runs/r<загрузка>_<номер>.csv`: раз в 0,5 с давление, оценка, фаза, компрессор, клапан, статические замеры отдельными строками.
@@ -94,7 +111,7 @@
 - The owner wanted no loose resistors. The ADC Unit v1.1 reads only 0-12 V (docs.m5stack.com), so 12.4-14.4 V would clip at 12.0 and could not tell engine off from engine on.
 - Taken instead: a ready 0-25 V voltage module (30k / 7.5k divider on the board, 1:5), flat on the floor in the free right half of the cust_def box on 3M VHB. VCC and GND by jumpers from the DinMeter terminal, output S on G15 = the white conductor of the PORT.A Grove (cut inside the box, solder-seal splice -X6a; the white wire is unused at the sensor). 14.4 V gives 2.9 V on G15.
 - G15 is ADC2 like G13: not readable while Wi-Fi is on. Firmware (21.11): AUX1 >= 13.2 V = engine runs, no question before inflating; below it red ENGINE OFF and the second press of the two-press start confirms; no module (< 6 V) = the old ENGINE ON? reminder. Voltage in SENSOR and USB status. Log and run graphs not yet.
-- Change the same day (owner): every +12 V and ground splice is made outside the box at -X2 / -X2a, ready wires go into the box. Right gland now carries 6 wires (BK DinMeter, BK module, RD DinMeter, RD relay COM, RD module, OG valve), ~5.3 mm bundle; a 9.5 mm 3:1 adhesive heat-shrink jacket over the bundle at the gland makes it round so the M12 (3-6.5 mm) seals.
+- *(Заменено 29.11.2026: 2 провода через ввод, деление внутри на WAGO.)* Change the same day (owner): every +12 V and ground splice is made outside the box at -X2 / -X2a, ready wires go into the box. Right gland now carries 6 wires (BK DinMeter, BK module, RD DinMeter, RD relay COM, RD module, OG valve), ~5.3 mm bundle; a 9.5 mm 3:1 adhesive heat-shrink jacket over the bundle at the gland makes it round so the M12 (3-6.5 mm) seals.
 
 ## 2026-11-19 Deflate flow check: is the vent valve the bottleneck?
 - Path: 4 valve cores with chucks in parallel, then hoses, tee, manifold, 1/8 x 3/8 nipple, valve 2W040-10 (4 mm), muffler. Isentropic orifice model, choked and subsonic, 4 x 255/75R17 = 210 L:
@@ -110,7 +127,7 @@
 - Bug fixed: a CUSTOM run on fewer wheels scaled tau by n/4 (valve-limited assumption). With cores in parallel tau(1 wheel) is ~0.69 x tau(4), not 0.25 x. Now tauWheels(n) from the core/valve split, and such a run never writes its learning: the 4-wheel values are set aside and restored after the run.
 - Field check (bench step 5 and 6): LEARN DEFLATE on 1 wheel and on 4 wheels. tau4 / tau1 near 1.4 = cores dominate as assumed; near 4 = the valve dominates.
 
-## 2026-11-19 Unit 2Relay as it really is, entries grouped by gland
+## 2026-11-19 Unit 2Relay as it really is, entries grouped by gland *(заменено 29.11.2026, см. «Ревизия схемы C по ревью»)*
 - From docs.m5stack.com/en/unit/Unit_2Relay (owner noticed the contacts were drawn wrong): Grove pin order GND, 5V, RELAY-2 (yellow), RELAY-1 (white). Relay 1 sits at the far end, relay 2 next to the Grove plug. Each relay has a VH3.96-4P header right behind it, pins across the module C A B C: the contact switches A-B, the two C pins are only linked to each other.
 - Same firmware pins: compressor on G2 (yellow) = relay 2, valve on G1 (white) = relay 1. Wiring: +12 V to A of relay 2, jumper A2 -> A1; B2 violet to the ARB, B1 orange to the valve. C pins unused.
 - The relay bodies are about as wide as the module, so the left gland at x -12 would sit right behind relay 1. Glands moved to x -2 (sensor + ARB) and x +17.5 (power + valve); 2Relay back at the gland end (y -42). Printed box exported again (box_cust_adc_body/lid .stl/.step).
@@ -125,7 +142,7 @@
 - -X8 output, DT 6-way (5 used): 1 OG valve, 2 VT ARB, 3 BK sensor GND, 4 RD sensor +5 V, 5 YE sensor signal, 6 spare. Box pigtail DT06-6S (sockets), car side DT04-6P (pins). Different size and gender, so the two cannot be swapped.
 - DT: 13 A per contact, IP68, needs the DT crimp tool. Splices -X2 (+12 V, 1 to 4) and -X2a (ground, 1 to 2) stay in the car harness before -X7.
 
-## 2026-11-21 Connectors: kit 1-6 pin instead of Deutsch DT, split by destination
+## 2026-11-21 Connectors: kit 1-6 pin instead of Deutsch DT, split by destination *(заменено 29.11.2026, см. «Ревизия схемы C по ревью»)*
 - Kit ordered (254PCS, 1/2/3/4P pairs). Replaces the DT 8 / DT 6 plan above.
 - -X7 input 2P: 1 RD +12 V after -F1, 2 BK ground. Splices -X2 / -X2a now sit on the box pigtail behind -X7. Car side sockets (female), box side pins.
 - -X8 manifold 4P: 1 OG valve, 2 RD +5 V, 3 BK GND, 4 YE signal. The signal sits at the edge next to ground only, +12 V farthest from it. Box side sockets, manifold harness pins.
@@ -133,12 +150,12 @@
 - -X10 compressor 1P: VT. Box side socket, ARB side pin; that pin is not live when unplugged because -V1 blocks AUX2.
 - Rule: the half that stays live when unplugged has the sockets. Pinout sheet: connectors_pinout.png; schematic C updated.
 
-## 2026-11-21 Fewer connectors at the manifold
+## 2026-11-21 Fewer connectors at the manifold *(заменено 29.11.2026, см. «Ревизия схемы C по ревью»)*
 - -X8 already hangs at the manifold, so the sensor connector -X6 (JWPF) and the valve connector -X9 are dropped: the sensor and valve pigtails are crimped straight into the -X8 pins. 2 connectors and 5 contact pairs less in series, the sensor signal benefits most.
 - Valve ground stays its own wire to a stud at the manifold, it does not pass -X8. To swap the sensor or the valve, its pins come out of -X8 with the extractor.
 - JWPF kit and IWS-2820 already ordered, now spare.
 
-## 2026-11-21 One output connector
+## 2026-11-21 One output connector *(заменено 29.11.2026, см. «Ревизия схемы C по ревью»)*
 - Owner: all outputs in one connector. -X8 5P on the left gland pigtail: 1 VT (ARB), 2 OG (valve), 3 RD +5 V, 4 BK GND, 5 YE signal. Behind the pins the harness splits: VT to the ARB (-V1 / -V2 there), OG to the valve, the sensor pigtail. -X10 dropped.
 - The 254PCS kit has 1P-4P only; a 5P pair comes separately.
 
