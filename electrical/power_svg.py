@@ -363,12 +363,13 @@ def power_svg_iec():
 
 
 def power_svg_iec_def():
-    """Schematic C (rev 29.11.2026): Unit 2Relay -K1 (relay 1 valve -Y1 on G1, relay 2 compressor on G2), sensor on G13 via -R1,
-    AUX1 voltage on G15, power in on 2 wires through the right gland, split inside on WAGO -X1 (+12 V) / -X2 (ground). Circuit diagram in IEC 60617 / IEC 61082 style: black orthogonal wiring on a 10 px grid, signal flow left to right,
+    """Schematic C (rev 03.12.2026): Unit 2Relay -K1 (relay 1 valve -Y1 on G1, relay 2 compressor on G2), sensor on G13 via -R1,
+    AUX1 voltage on G15, power in on 2 wires through the right gland, daisy-chained terminal to terminal inside
+    (DinMeter -> module -> K1 A1, jumper A1-A2), two wires per terminal in one twin ferrule, no WAGO, no splices. Circuit diagram in IEC 60617 / IEC 61082 style: black orthogonal wiring on a 10 px grid, signal flow left to right,
     designators (-F1, -K1, -A1 ...), wire colour codes per IEC 60757 (RD, BK, YE, VT) with cross-section, junction dots,
     multi-conductor cables drawn as one line with a stroke and the conductor count, the box entry as terminal strip -X1."""
     W = 2
-    o = ['<svg viewBox="0 0 1100 1040" style="color:var(--fg);max-width:1100px;margin:0 auto;background:#fff;border-radius:8px">',
+    o = ['<svg viewBox="0 0 1100 1060" style="color:var(--fg);max-width:1100px;margin:0 auto;background:#fff;border-radius:8px">',
          '<style>.d{font:700 12px var(--f);fill:#111}.n{font:12px var(--f);fill:#333}.c{font:11px var(--f);fill:#555}'
          '.w{stroke:#111;stroke-width:2;fill:none;stroke-linejoin:miter}.b{fill:#fff;stroke:#111;stroke-width:1.5}'
          '.box{fill:none;stroke:#111;stroke-width:1.2;stroke-dasharray:10 4 2 4}.t{fill:#fff;stroke:#111;stroke-width:1.5}</style>']
@@ -447,12 +448,11 @@ def power_svg_iec_def():
     def res_v(x, y, h=30):             # IEC resistor, vertical, centred at x, y
         o.append(f'<rect x="{x-6}" y="{y-h/2}" width="12" height="{h}" class="b"/>')
 
-    def wago(x, y0, slots, name, sub):
-        """Lever terminal: one bar, every slot bridged inside. slots = y of each lever."""
-        o.append(f'<rect x="{x}" y="{y0}" width="32" height="{slots[-1]-y0+12}" class="b"/>')
-        o.append(f'<line x1="{x+16}" y1="{slots[0]}" x2="{x+16}" y2="{slots[-1]}" stroke="#111" stroke-width="2"/>')
-        for y in slots:
-            o.append(f'<circle cx="{x+16}" cy="{y}" r="2.5" fill="#111"/><circle cx="{x}" cy="{y}" r="3" class="t"/><circle cx="{x+32}" cy="{y}" r="3" class="t"/>')
+    def ferrule(x, y, pin_x, c, twin=True):
+        """Wire-end ferrule at a screw terminal: twin (2 wires, slots y-4 / y+4) or single. x = left end, pin_x = terminal."""
+        h = 16 if twin else 8
+        o.append(f'<line x1="{x+16}" y1="{y}" x2="{pin_x-3}" y2="{y}" stroke="{CC[c]}" stroke-width="2.5"/>')
+        o.append(f'<rect x="{x}" y="{y-h/2}" width="16" height="{h}" fill="#fff" stroke="#111" stroke-width="1.5"/>')
 
     # enclosure -A0, DinMeter stays inside. Right gland: power in, 2 wires. Left gland: outputs VT, OG + Grove 2 m to the sensor.
     o.append('<rect x="290" y="40" width="760" height="820" class="box"/>')
@@ -479,37 +479,39 @@ def power_svg_iec_def():
     gland(GB - 10, GR + 10)
     lab(300, 58, "ввод M12 правый: 2 провода, RD +12 В и BK масса", "c", "start")
 
-    # ---- inside: -X2 WAGO 221-413 (ground), -X1 WAGO 221-415 (+12 V) ----
-    WX = 400
-    S2 = [80, 100, 120]                        # DinMeter GND, in, module GND
-    S1 = [150, 170, 190, 210, 230]             # in, module VCC, DinMeter +12 V, K1 A2, K1 A1
-    wago(WX, 68, S2, "-X2", "")
-    wago(WX, 138, S1, "-X1", "")
-    lab(392, 80, "-X2", "d", "end"); lab(392, 94, "WAGO 221-413", "c", "end")
-    lab(392, 178, "-X1", "d", "end"); lab(392, 192, "WAGO 221-415", "c", "end"); lab(392, 206, "+12 В", "c", "end")
-    L((296, GB), (397, GB), c="BK")
-    L((296, GR), (320, GR), (320, S1[0]), (397, S1[0]), c="RD")
+    # ---- inside: power daisy-chained terminal to terminal, twin ferrules where a terminal takes 2 wires ----
+    DG, DP = 80, 200                           # DinMeter GND, +12 V
+    MG, MV = 120, 150                          # module GND, VCC
+    FX = 770                                   # DinMeter ferrules, left end
+    # ground: gland BK -> DinMeter GND -> module GND
+    L((296, GB), (340, GB), (340, DG - 4), (FX, DG - 4), c="BK")
+    L((FX, DG + 4), (450, DG + 4), (450, MG), (497, MG), c="BK")
+    # +12 V: gland RD -> DinMeter +12 V -> module VCC -> K1 A1
+    L((296, GR), (320, GR), (320, DP + 4), (FX, DP + 4), c="RD")
+    L((FX, DP - 4), (460, DP - 4), (460, MV + 4), (474, MV + 4), c="RD")
 
     # DinMeter -A1
     comp(820, 60, 200, 175, "-A1", "M5Stack DinMeter", "12 В → 5 В")
-    DG, DP = S2[0], S1[2]
     pinl(820, DG, "GND"); pinl(820, DP, "+12 V")
-    L((435, DG), (817, DG), c="BK"); L((435, DP), (817, DP), c="RD")
+    ferrule(FX, DG, 820, "BK"); ferrule(FX, DP, 820, "RD")
+    lab(766, 101, "2×0,5 в сдвоенной гильзе", "c", "end")
+    lab(708, 222, "2×0,5 в сдвоенной гильзе", "c", "end")
     for x, t in ((870, "PORT.A"), (970, "PORT.B")):
         o.append(f'<circle cx="{x}" cy="235" r="3" class="t"/>'); lab(x, 225, t, "n")
-    # -V4 TVS across the DinMeter terminal, cathode to +12 V
+    # -V4 TVS across the DinMeter terminal, cathode to +12 V, optional
     TX = 800
     L((TX, DG), (TX, DP), c="BK", w=2); dot(TX, DG); dot(TX, DP)
     o.append(f'<rect x="{TX-3}" y="{(DG+DP)/2-14}" width="6" height="28" fill="#fff"/>')
     tvs_down(TX, (DG + DP) / 2)            # cathode to +12 V (below), anode to GND
-    lab(788, 131, "-V4", "d", "end"); lab(788, 146, "1.5KE27A", "c", "end")
+    lab(788, 136, "-V4", "d", "end"); lab(788, 151, "1.5KE27A", "c", "end"); lab(788, 166, "по желанию", "c", "end")
 
     # -A3 voltage module 0-25 V
     MX0, MX1 = 500, 690
     o.append(f'<rect x="{MX0}" y="108" width="{MX1-MX0}" height="74" class="b"/>')
-    pinl(MX0, S2[2], "GND"); pinl(MX0, S1[1], "VCC"); pinl(MX1, 145, "S", "r")
+    pinl(MX0, MG, "GND"); pinl(MX0, MV, "VCC"); pinl(MX1, 145, "S", "r")
     lab(595, 136, "-A3  модуль 0–25 В", "d"); lab(595, 151, "делитель 1:5", "c"); lab(595, 165, "14,4 В → 2,9 В на G15", "c")
-    L((435, S2[2]), (MX0 - 3, S2[2]), c="BK"); L((435, S1[1]), (MX0 - 3, S1[1]), c="RD")
+    ferrule(474, MV, MX0, "RD")
+    lab(490, 138, "2×0,5 в сдвоенной гильзе", "c", "end")
 
     # PORT.A Grove: WH cut at -X6a and led to S (G15); RD BK YE on as -W2 to the sensor
     WY = 262
@@ -536,18 +538,23 @@ def power_svg_iec_def():
     lab(600, 486, "через -R1 у PORT.A", "c", "start")
     lab(600, 502, "WH отрезана у -X6a, к датчику не идёт", "c", "start")
 
-    # -K1 Unit 2Relay
+    # -K1 Unit 2Relay, screw terminals: A1 takes the chain + the jumper (twin ferrule), A2 the other jumper end (single)
     KX = 460
-    o.append(f'<rect x="{KX-20}" y="198" width="160" height="148" class="box"/>'); lab(KX + 60, 364, "-K1 Unit 2Relay, 2 × 8 A", "d")
-    A2, A1, B1, B2 = S1[3], S1[4], 290, 330
+    o.append(f'<rect x="{KX-20}" y="232" width="160" height="154" class="box"/>'); lab(KX + 60, 404, "-K1 Unit 2Relay, 2 × 8 A", "d")
+    A2, A1, B1, B2 = 250, 270, 330, 370
     for y, t in ((A2, "A2"), (A1, "A1"), (B1, "B1"), (B2, "B2")):
         o.append(f'<circle cx="{KX}" cy="{y}" r="3" class="t"/>'); lab(KX + 8, y - 4, t, "n", "start")
     o.append(f'<line x1="{KX+3}" y1="{A1}" x2="{KX+32}" y2="{A1}" stroke="#111" stroke-width="2"/><line x1="{KX+32}" y1="{A1}" x2="{KX+52}" y2="{B1-10}" stroke="#111" stroke-width="2"/>'
              f'<line x1="{KX+3}" y1="{B1}" x2="{KX+58}" y2="{B1}" stroke="#111" stroke-width="2"/><line x1="{KX+58}" y1="{B1}" x2="{KX+58}" y2="{B1-8}" stroke="#111" stroke-width="2"/>')
     o.append(f'<line x1="{KX+3}" y1="{A2}" x2="{KX+78}" y2="{A2}" stroke="#111" stroke-width="2"/><line x1="{KX+78}" y1="{A2}" x2="{KX+100}" y2="{A2+20}" stroke="#111" stroke-width="2"/>'
              f'<line x1="{KX+3}" y1="{B2}" x2="{KX+106}" y2="{B2}" stroke="#111" stroke-width="2"/><line x1="{KX+106}" y1="{B2}" x2="{KX+106}" y2="{A2+22}" stroke="#111" stroke-width="2"/>')
-    lab(608, 274, "-K1.1 реле 1: клапан", "c", "start"); lab(608, 360, "-K1.2 реле 2: компрессор", "c", "start")
-    L((435, A2), (KX - 3, A2), c="RD"); L((435, A1), (KX - 3, A1), c="RD")
+    lab(608, 274, "-K1.1 реле 1: клапан", "c", "start"); lab(608, 396, "-K1.2 реле 2: компрессор", "c", "start")
+    RFX = 414                                   # relay ferrules, left end
+    L((474, MV - 4), (396, MV - 4), (396, A1 + 4), (RFX, A1 + 4), c="RD")       # chain module VCC -> A1
+    L((RFX, A1 - 4), (406, A1 - 4), (406, A2), (RFX, A2), c="RD")               # jumper A1-A2
+    ferrule(RFX, A1, KX, "RD"); ferrule(RFX, A2, KX, "RD", twin=False)
+    lab(390, 246, "перемычка A1-A2", "c", "end")
+    lab(390, 288, "2×0,5 в", "c", "end"); lab(390, 302, "сдвоенной", "c", "end"); lab(390, 316, "гильзе", "c", "end")
     OGY, VTY = 400, 416
     L((KX - 3, B1), (375, B1), (375, OGY), (296, OGY), c="OG")
     L((KX - 3, B2), (390, B2), (390, VTY), (296, VTY), c="VT")
@@ -591,19 +598,21 @@ def power_svg_iec_def():
     lab(248, 700, "-W2", "c", "end")
     lab(178, 859, "1 RD · 2 BK · 3 YE", "c")
 
-    notes = ("-X7 вход 2P: 1 RD +12 В после -F1, 2 BK масса. Правый ввод M12: только эти 2 провода, деление внутри на WAGO.",
-             "-X1 WAGO 221-415 (+12 В): вход, DinMeter, модуль VCC, K1 A1, K1 A2. -X2 WAGO 221-413 (масса): вход, DinMeter, модуль GND.",
+    notes = ("-X7 вход 2P: 1 RD +12 В после -F1, 2 BK масса. Правый ввод M12: только эти 2 провода. Внутри без WAGO и без скруток.",
+             "Питание цепочкой от клеммы к клемме: +12 В ввод → DinMeter +12 V → модуль VCC → K1 A1, перемычка A1-A2. Масса: ввод → DinMeter GND → модуль GND.",
+             "Где на винтовой клемме 2 провода (DinMeter +12 V и GND, модуль VCC, K1 A1), оба в одной сдвоенной гильзе 2×0,5 мм². Остальные концы в одинарных гильзах.",
+             "Риск цепочки: ослабла клемма DinMeter, пропало питание всего, что после неё. Гильзы обжать, винты затянуть, каждый провод проверить подёргиванием.",
              "-X8 выход 2P: 1 VT к ARB (через -V1, -X3), 2 OG к клапану. Левый ввод M12: VT, OG и Grove 2 м. Масса клапана на шпильку у манифолда.",
              "-X6 JWPF 3P на конце Grove 2 м у датчика: 1 RD +5 В, 2 BK GND, 3 YE сигнал. -R1 10 кОм в YE у PORT.A, -C1 по желанию.",
-             "-V4 1.5KE27A на клеммах DinMeter после -F1: гасит выбросы, при переполюсовке сжигает -F1. AUX2 и -V2 по своей схеме, без F2.",
+             "-V4 1.5KE27A по желанию, на клеммах DinMeter после -F1: гасит выбросы, при переполюсовке сжигает -F1. AUX2 и -V2 по своей схеме, без F2.",
              "Разъёмы -X7, -X8 из набора герморазъёмов, хвосты ~20 см из гермовводов, коробка отключается от жгута.")
     for i, t in enumerate(notes):
-        lab(20, 892 + i * 15, t, "c", "start")
+        lab(20, 888 + i * 15, t, "c", "start")
 
     # title block
-    o.append('<rect x="650" y="985" width="400" height="44" class="b"/>')
-    lab(660, 1003, "Wrangler Air · электросхема C: спуск и напряжение", "d", "start")
-    lab(660, 1021, "IEC 60617 / IEC 61082 · цвета IEC 60757 · лист 1/1 · ред. 29.11.2026", "c", "start")
+    o.append('<rect x="650" y="1008" width="400" height="44" class="b"/>')
+    lab(660, 1026, "Wrangler Air · электросхема C: спуск и напряжение", "d", "start")
+    lab(660, 1044, "IEC 60617 / IEC 61082 · цвета IEC 60757 · лист 1/1 · ред. 03.12.2026", "c", "start")
     o.append("</svg>")
     return "".join(o)
 

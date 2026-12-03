@@ -79,7 +79,7 @@ Grove: реле на 5 см, ADC на 10 см (расстояние до PORT.A 
 Уже есть из прошлых заказов: Grove 5 см, 1N4007 (диод на катушку клапана), бондовая шайба 1/8, PTFE, кольцевой наконечник (масса клапана у манифолда),
 провод OG (клапан) и BK. Ввод M12 тот же. С 29.11 оранжевый через ввод питания не идёт: он в левом вводе вместе с VT и Grove, в правом только RD и BK.
 Mini 3A Relay из первого заказа остаётся запасным.
-Модуль 0-25 V: на дне справа на 3M VHB, VCC и GND своими проводами от WAGO -X1 / -X2 внутри коробки (с 29.11), выход S на белую жилу G15 кабеля Grove от PORT.A (перерезать сразу у разъёма PORT.A, соединитель с припоем -X6a). Чертёж: box_cust_def.png, схема: power_schematic_def.png.
+Модуль 0-25 V: на дне справа на 3M VHB, VCC и GND цепочкой от клемм DinMeter, вторым проводом в сдвоенной гильзе (с 03.12), выход S на белую жилу G15 кабеля Grove от PORT.A (перерезать сразу у разъёма PORT.A, соединитель с припоем -X6a). Чертёж: box_cust_def.png, схема: power_schematic_def.png.
 Монтаж: ниппель в свободный порт 1/8 BSPP манифолда на бондовой шайбе, клапан на ниппель (PTFE на 3/8), глушитель на выход клапана.
 
 ## Пневматика (решено 18.11.2026)
@@ -112,9 +112,10 @@ Mini 3A Relay из первого заказа остаётся запасным
 
 | Позиция | Кол-во | Зачем | Цена | Ссылка |
 |---|---|---|---|---|
-| WAGO 221-415 (5 мест) и 221-413 (3 места) | 1 + 1 | -X1 +12 В и -X2 масса внутри коробки | набор или поштучно в любом строймаркете | [набор WAGO 61 шт, BerryBase](https://www.berrybase.ch/wago-klemmen-set-61-teilig-27x-221-412-20x-221-413-14x-221-415) |
+| ~~WAGO 221-415 (5 мест) и 221-413 (3 места)~~ не нужно, заменено 03.12 цепочкой | 0 | было -X1 / -X2 внутри коробки | набор или поштучно в любом строймаркете | [набор WAGO 61 шт, BerryBase](https://www.berrybase.ch/wago-klemmen-set-61-teilig-27x-221-412-20x-221-413-14x-221-415) |
 | Резистор 10 кОм, металлоплёночный, 0,6 Вт | 1 | -R1 в YE (G13) у PORT.A | | [BerryBase](https://www.berrybase.ch/en/metal-film-resistor-10.0-kohm-0.6w-1-0207-axial-through-hole-mounting) |
-| TVS 1.5KE27A, однонаправленный, DO-201 | 1 | -V4 на клеммах DinMeter | | [Distrelec](https://www.distrelec.ch/de/tvs-diode-unidirektional-23-1v-40-5a-do-201-littelfuse-5ke27a/p/30262554) |
+| TVS 1.5KE27A, однонаправленный, DO-201 | 1 | -V4 на клеммах DinMeter, по желанию | | [Distrelec](https://www.distrelec.ch/de/tvs-diode-unidirektional-23-1v-40-5a-do-201-littelfuse-5ke27a/p/30262554) |
+| Сдвоенные гильзы 2×0,5 мм² (twin ferrules), несколько штук | 6-10 | 2 провода в одной клемме: DinMeter +12 V и GND, модуль VCC, 2Relay A1 (с 03.12) | | ссылка: подобрать |
 | M5Stack Unit 2Relay (U131) с Grove 20 см | 1 | стенд раньше посылки AliExpress (9-18.12) | 6.80 | [BerryBase](https://www.berrybase.ch/en/m5stack-2-channel-spst-relay-unit) |
 | Seeed Grove без защёлки 20 см, 5 шт | 1 | Grove к реле на стенде | 2.25 | [BerryBase](https://www.berrybase.ch/en/seeed-grove-universal-4-pin-cable-non-fixing-20cm-pack-of-5) |
 
