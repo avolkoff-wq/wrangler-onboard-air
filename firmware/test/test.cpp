@@ -269,6 +269,21 @@ static int regressions() {
     check(!e1 && !e2 && !e3 && near(busy.ptab[0][3], 1.2f) && near(busy.target, 1.2f) && near(busy.custom, 2.0f) && near(busy.ptab[0][1], 2.0f), m);
     Preferences::bytes().clear();
   }
+  {   // 33: menu ENGINE ON VOLTS (0.8.2): the threshold moves, kept in NVS, garbage gives the default
+    Preferences::keepFloats() = true; Preferences::floats().clear();
+    Supply sp; sp.begin(); adc2::stubFailOf8 = 0;
+    auto at = [&](float v) { adc2::stubMv[PIN_VBAT] = (int)lroundf(v / VBAT_DIV * 1000.0f); for (int i = 0; i < 200; i++) { g_ms += 20; sp.update(); } };
+    sp.setEngineOnV(13.5f);
+    at(13.4f); const bool a1 = sp.engineOn(); at(13.6f); const bool a2 = sp.engineOn(); at(13.4f); const bool a3 = sp.engineOn(); at(13.2f); const bool a4 = sp.engineOn();
+    at(12.9f); sp.setEngineOnV(12.8f); const bool a5 = sp.engineOn();     // lowering the threshold under the present volts: on at once
+    Settings s1; s1.engV = 13.4f; s1.save(); Settings s2; s2.load();
+    Preferences pr; pr.putFloat("engv", NAN); Settings s3; s3.load();
+    pr.putFloat("engv", 20.0f); Settings s4; s4.load();
+    char m[160]; snprintf(m, sizeof m, "ENGINE ON 13.5: 13.4 off, 13.6 on, 13.4 on, 13.2 off; 12.8 at 12.9 V on; NVS 13.4 -> %.1f, NaN -> %.1f, 20 -> %.1f",
+                          s2.engV, s3.engV, s4.engV);
+    check(!a1 && a2 && a3 && !a4 && a5 && fabsf(s2.engV - 13.4f) < 1e-4f && fabsf(s3.engV - ENGINE_ON_V) < 1e-4f && fabsf(s4.engV - ENGINE_ON_V) < 1e-4f, m);   // out of range is the default, like vtrim
+    Preferences::floats().clear(); Preferences::keepFloats() = false;
+  }
   printf("==== regressions: %s (%d failed)\n", g_fail ? "FAILED" : "all ok", g_fail);
   return g_fail ? 1 : 0;
 }

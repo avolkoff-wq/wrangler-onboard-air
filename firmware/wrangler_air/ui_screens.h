@@ -323,6 +323,7 @@ void menuRow(int pos, String& label, String& value, uint8_t& kind) {
   if (i == M_OFFMAX) value = String(settings.omAuto ? "AUTO " : "") + String(settings.offCap(), 2);
   if (i == M_SETTLE) value = setText(setIdx());
   if (i == M_SCREEN) value = rotName(settings.rot);
+  if (i == M_ENGV)   value = String(settings.engV, 1) + " V";
   if (i == M_DEMO || i == M_VALVE || i == M_VCHECK || i == M_ECONF || i == M_WDOG || i == M_VSTUCK || i == M_PSTUCK) {
     const bool on = i == M_DEMO ? g_demo : i == M_VALVE ? settings.valve : i == M_VCHECK ? settings.vcheck : i == M_WDOG ? settings.wdog : i == M_VSTUCK ? settings.vchk2 : i == M_PSTUCK ? settings.pchk : settings.econfirm;
     kind = on ? 4 : 5;
@@ -487,6 +488,18 @@ void drawTrim(float shown, float trim) {
               {String(shown, 2) + " V", F_LARGE, TFT_GREENYELLOW, F_MID},
               {"trim x" + String(trim, 3), F_SMALL, TFT_LIGHTGREY} }, 0, H() - 18);
   drawHint("press: save  hold: back  turn: 0.05 V");
+  push();
+}
+
+// menu ENGINE ON VOLTS: AUX1 at or above this = engine runs (no extra press before inflating), off again below it - 0.2 V
+void drawEngV(float v) {
+  dlClear(TFT_BLACK);
+  const bool def = fabsf(v - ENGINE_ON_V) < 0.05f;
+  drawLines({ {"ENGINE RUNS FROM", F_TEXT, TFT_CYAN, F_SMALL},
+              {String(v, 1) + " V", F_LARGE, TFT_GREENYELLOW, F_MID},
+              {"OFF BELOW " + String(v - ENGINE_HYST, 1) + " V", F_SMALL, TFT_LIGHTGREY},
+              {supply.fitted() ? "AUX1 NOW " + String(supply.volts(), 1) + " V" : (def ? String("= DEFAULT") : "DEFAULT " + String(ENGINE_ON_V, 1) + ": PRESS 1 S"), F_SMALL, C_LGREY} }, 0, H() - 18);
+  drawHint("press: save  hold: back  turn: 0.1 V");
   push();
 }
 

@@ -76,13 +76,13 @@ int btPos = 0; uint32_t btForgetArm = 0;   // menu BLUETOOTH
 Screen screen = Screen::MAIN;
 int menuPos = 0;
 enum MenuItem { M_CAL, M_LEARN, M_SENSOR, M_OUTPUT, M_DEMO, M_UNITS, M_TYRE, M_OFFSET, M_OFFMAX, M_SETTLE, M_VALVE, M_VSTUCK, M_PSTUCK, M_VCHECK, M_VTRIM, M_ECONF, M_WDOG, M_SCREEN, M_RESET, M_UPDATE, M_WIFIPASS, M_BT, M_VERSION, M_HOURS, M_EXIT,
-  M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET };   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
+  M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET, M_ENGV };   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
 // 0.7.2, owner: names that explain themselves (labels only, NVS keys unchanged); same order as MenuItem
 const char* const MENU[] = {"CALIBRATE GAUGE", "LEARN TEST", "SENSOR LIVE", "OUTPUT TEST", "DEMO MODE", "UNITS", "TYRE",
   "FLOW OFFSET", "OFFSET LIMIT", "SETTLE TIME", "VALVE FITTED", "STUCK VALVE ALARM", "STUCK PUMP ALARM", "READ AUX1 VOLTS",
   "AUX1 VOLT TRIM", "ASK IF ENGINE OFF", "HANG RESTART", "SCREEN", "FORGET LEARNING", "WIFI UPDATE + LOG", "WIFI PASSWORD",
   "BLUETOOTH", "VERSION + VALUES", "COMPRESSOR HOURS", "EXIT",
-  "", "", "", "", "", "", "", "", "RESET ALL"};   // preset rows are named from PRESETS (ui_screens.h menuRow)
+  "", "", "", "", "", "", "", "", "RESET ALL", "ENGINE ON VOLTS"};   // preset rows are named from PRESETS (ui_screens.h menuRow)
 const int MENU_N = sizeof(MENU) / sizeof(MENU[0]);
 // 0.7.2, owner: the menu in groups. Top level: TYRE (changed often), five groups, EXIT. In a group the last entry is BACK.
 // Entry codes: >= 0 a MenuItem, -1 BACK, <= -2 group (-2 - index). Hold leaves the menu from any level.
@@ -90,7 +90,7 @@ struct MenuGroup { const char* name; const int8_t* items; int n; };
 const int8_t G_SETUP[]   = {M_CAL, M_LEARN, M_UNITS, M_SCREEN, M_DEMO};
 const int8_t G_SERVICE[] = {M_SENSOR, M_OUTPUT, M_HOURS, M_RESET, M_VERSION};
 const int8_t G_CONNECT[] = {M_BT, M_UPDATE, M_WIFIPASS};
-const int8_t G_ALARMS[]  = {M_VALVE, M_VSTUCK, M_PSTUCK, M_VCHECK, M_ECONF, M_WDOG, M_VTRIM};
+const int8_t G_ALARMS[]  = {M_VALVE, M_VSTUCK, M_PSTUCK, M_VCHECK, M_ECONF, M_ENGV, M_WDOG, M_VTRIM};
 const int8_t G_TUNING[]  = {M_OFFSET, M_OFFMAX, M_SETTLE};
 const int8_t G_PRESETS[] = {M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET};
 static_assert(N_PRESETS == 8, "menu PRESETS has one row per preset");
@@ -125,6 +125,7 @@ float omxVal(int i) { return OFFMAX_LO - 0.05f + i * 0.05f; }
 int editItem = M_OFFSET, editIdx = 0;
 float customEdit = 2.0f;   // value being set on the CUSTOM screen
 float trimEdit = 1.0f;     // AUX1 TRIM being set
+float engVEdit = ENGINE_ON_V;   // ENGINE ON VOLTS being set
 int customStep = 0;        // CUSTOM screen: 0 = pressure, 1 = number of wheels
 uint8_t customWheels = 4;
 uint32_t resetArm = 0;   // RESET LEARNING waits for a second press
@@ -292,8 +293,8 @@ void benchCommand(String c) {
                   PRESETS[settings.preset].name, settings.target, sensor.bar(settings.calA, settings.calB), sensor.vG1() * DIVIDER,
                   sensor.fault() ? " FAULT" : "", (int)pump.state(), (int)pump.error());
     Serial.printf("# ADC2 failed samples since the last RUN: %lu%s\n", (unsigned long)adc2::fails, sensor.adcFault() ? "  (sensor ADC fault)" : "");
-    Serial.printf("# AUX1 %.2f V  %s  volt check %d  engine confirm %d  valve %d  demo %d\n", supply.volts(),
-                  !supply.fitted() ? "no module" : supply.engineOn() ? "engine on" : "engine off", settings.vcheck, settings.econfirm, g_valve, g_demo);
+    Serial.printf("# AUX1 %.2f V  %s (on >= %.1f V)  volt check %d  engine confirm %d  valve %d  demo %d\n", supply.volts(),
+                  !supply.fitted() ? "no module" : supply.engineOn() ? "engine on" : "engine off", settings.engV, settings.vcheck, settings.econfirm, g_valve, g_demo);
     Serial.printf("# tyre %s  rate %.4f  kTop %.4f  offset %.3f  c %.2f  offcap %.2f%s  tauD %.1f  learned %d/%d  cal a %.4f b %.3f\n",
                   TYRES[settings.tyre].name, settings.rate, settings.kTop, settings.offset, settings.c, settings.offCap(), settings.omAuto ? " AUTO" : "", settings.tauD,
                   settings.learned, settings.learnedD, settings.calA, settings.calB);
@@ -500,6 +501,7 @@ void setup() {
   ble::menuSource = menuBlob;      // the menu as a list for the phone
   if (settings.bt) ble::begin();   // menu BLUETOOTH, off by default
   supply.setTrim(settings.vtrim);
+  supply.setEngineOnV(settings.engV);
   splash();          // outputs are already off; sensor and pump wait
 
   // supply dip (engine crank, loose -X7 contact): the restart cut the outputs; logged so it is not mistaken for AUX1 off
@@ -702,6 +704,7 @@ void loop() {
             else { trimEdit = settings.vtrim; editItem = M_VTRIM; screen = Screen::EDIT; }
             break;
           case M_ECONF:   settings.econfirm = !settings.econfirm; settings.save(); break;
+          case M_ENGV:    engVEdit = settings.engV; editItem = M_ENGV; screen = Screen::EDIT; break;
           case M_PSTUCK:  settings.pchk = !settings.pchk; settings.save(); break;
           case M_VSTUCK:  settings.vchk2 = !settings.vchk2; settings.save(); break;
           case M_WDOG:
@@ -729,6 +732,17 @@ void loop() {
       break;
 
     case Screen::EDIT:
+      if (editItem == M_ENGV) {   // turn: 0.1 V, 1 s press: default, press: save, hold: back
+        if (steps) engVEdit = constrain(roundf(engVEdit * 10 + steps) / 10.0f, ENGV_MIN, ENGV_MAX);
+        if (b == input::Btn::MID) engVEdit = ENGINE_ON_V;
+        if (b == input::Btn::SHORT) {
+          wlog::ev("ENGINE_V", wlog::mv("on", settings.engV, engVEdit, 1) + wlog::kv("aux1", supply.volts(), 2));
+          settings.engV = engVEdit; settings.save(); supply.setEngineOnV(engVEdit); beep(); screen = Screen::MENU;
+        }
+        if (b == input::Btn::LONG) screen = Screen::MENU;
+        if (screen == Screen::EDIT) drawEngV(engVEdit);
+        break;
+      }
       if (editItem == M_VTRIM) {   // turn: shown volts +/-0.05 V, press: save, hold: back
         const float raw = supply.rawVolts();
         if (steps && raw > 1) trimEdit = constrain((raw * trimEdit + steps * 0.05f) / raw, VTRIM_MIN, VTRIM_MAX);

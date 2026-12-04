@@ -97,12 +97,14 @@ class Supply {
     lastOk_ = millis(); if (!lastOk_) lastOk_ = 1;
     const float v = mv / ok / 1000.0f * VBAT_DIV * trim_;
     filt_ = (filt_ < 0) ? v : filt_ + emaK(lastT_, VBAT_TAU_MS) * (v - filt_);   // slow: ignores cranking dips and relay clicks
-    // hysteresis: on at ENGINE_ON_V, off only below ENGINE_ON_V - ENGINE_HYST (resting battery near the threshold used to flicker)
-    if (filt_ >= ENGINE_ON_V) engOn_ = true; else if (filt_ < ENGINE_ON_V - ENGINE_HYST) engOn_ = false;
+    // hysteresis: on at onV_ (menu ENGINE ON VOLTS), off only below onV_ - ENGINE_HYST (resting battery near the threshold used to flicker)
+    if (filt_ >= onV_) engOn_ = true; else if (filt_ < onV_ - ENGINE_HYST) engOn_ = false;
   }
   // menu AUX1 TRIM: volts x trim; rawVolts() is the untrimmed value the trim editor starts from
   void  setTrim(float t) { if (t > 0) { if (filt_ > 0) filt_ *= t / trim_; trim_ = t; } }
   float trim() const { return trim_; }
+  void  setEngineOnV(float v) { onV_ = v; if (filt_ >= onV_) engOn_ = true; else if (filt_ < onV_ - ENGINE_HYST) engOn_ = false; }
+  float engineOnV() const { return onV_; }
   float rawVolts() const { return fitted() ? filt_ / trim_ : 0; }
   // no confirmed reading for 1 s counts as "no module": the start asks for the extra press, the guard does not fire
   bool  fitted() const { return PIN_VBAT >= 0 && filt_ >= VBAT_MIN_V && lastOk_ && millis() - lastOk_ < 1000; }
@@ -112,7 +114,7 @@ class Supply {
   const char* engineText() const { return !fitted() ? "ENGINE ON?" : engineOn() ? "" : "ENGINE OFF"; }
 
  private:
-  float filt_ = -1, trim_ = 1.0f;
+  float filt_ = -1, trim_ = 1.0f, onV_ = ENGINE_ON_V;
   uint32_t lastOk_ = 0, lastT_ = 0;
   bool engOn_ = false;
 };
