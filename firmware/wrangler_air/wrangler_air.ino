@@ -8,7 +8,7 @@
 //   turn            pick a typical pressure: HIGHWAY 2.5, ROUGH ROAD 1.8, GRAVEL 1.5, TRAIL 1.2, ROCK 1.0, SAND 0.8,
 //                   RECOVERY 0.5 bar, CUSTOM x.x (config.h PRESETS); LOW shown below 0.8
 //   press           (released within 0.5 s) two-press start: the first press arms (only when the screen says INFLATE
-//                   or DEFLATE): "PRESS AGAIN: START" with a 3 s bar (INFLATE: AUX1 >= 13.2 V on G15 = engine runs, nothing extra;
+//                   or DEFLATE): "PRESS AGAIN: START" with a 3 s bar (INFLATE: AUX1 >= 13.0 V on G15 = engine runs, nothing extra;
 //                   below it red "ENGINE OFF", the second press is the confirmation; no 0-25 V module = "ENGINE ON?" reminder); a second press within 3 s starts. A turn, a
 //                   long press or 3 s without a press disarm (log ARM_CANCEL). While running one press stops at once.
 //                   On CUSTOM the first press opens the value: turn 0.1 bar steps, press OK = save and arm,

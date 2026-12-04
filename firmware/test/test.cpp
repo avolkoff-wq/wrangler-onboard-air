@@ -199,12 +199,13 @@ static int regressions() {
     Supply sp; sp.begin();
     adc2::stubFailOf8 = 0;
     auto at = [&](float v) { adc2::stubMv[PIN_VBAT] = (int)lroundf(v / VBAT_DIV * 1000.0f); for (int i = 0; i < 200; i++) { g_ms += 20; sp.update(); } };
-    at(13.4f); const bool on1 = sp.engineOn();
-    at(13.1f); const bool on2 = sp.engineOn();     // inside the 0.2 V band: still on
-    at(12.9f); const bool on3 = sp.engineOn();     // below 13.0: off
-    at(13.1f); const bool on4 = sp.engineOn();     // coming up inside the band: still off
+    const float V = ENGINE_ON_V;
+    at(V + 0.2f); const bool on1 = sp.engineOn();
+    at(V - 0.1f); const bool on2 = sp.engineOn();     // inside the 0.2 V band: still on
+    at(V - 0.3f); const bool on3 = sp.engineOn();     // below the band: off
+    at(V - 0.1f); const bool on4 = sp.engineOn();     // coming up inside the band: still off
     sp.setTrim(1.02f); at(13.0f); const float tv = sp.volts();
-    char m[120]; snprintf(m, sizeof m, "AUX1: on 13.4, stays on 13.1, off 12.9, stays off 13.1; trim 1.02 x 13.0 = %.2f V", tv);
+    char m[140]; snprintf(m, sizeof m, "AUX1: on %.1f, stays on %.1f, off %.1f, stays off %.1f; trim 1.02 x 13.0 = %.2f V", V + 0.2f, V - 0.1f, V - 0.3f, V - 0.1f, tv);
     check(on1 && on2 && !on3 && !on4 && fabsf(tv - 13.26f) < 0.03f, m);
   }
   {   // 26: HIGHWAY follows the tyre size

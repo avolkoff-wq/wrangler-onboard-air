@@ -97,7 +97,7 @@ class Supply {
     lastOk_ = millis(); if (!lastOk_) lastOk_ = 1;
     const float v = mv / ok / 1000.0f * VBAT_DIV * trim_;
     filt_ = (filt_ < 0) ? v : filt_ + emaK(lastT_, VBAT_TAU_MS) * (v - filt_);   // slow: ignores cranking dips and relay clicks
-    // hysteresis: on at ENGINE_ON_V, off only below ENGINE_ON_V - ENGINE_HYST (resting battery near 13.2 V used to flicker)
+    // hysteresis: on at ENGINE_ON_V, off only below ENGINE_ON_V - ENGINE_HYST (resting battery near the threshold used to flicker)
     if (filt_ >= ENGINE_ON_V) engOn_ = true; else if (filt_ < ENGINE_ON_V - ENGINE_HYST) engOn_ = false;
   }
   // menu AUX1 TRIM: volts x trim; rawVolts() is the untrimmed value the trim editor starts from
