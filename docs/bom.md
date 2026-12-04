@@ -71,15 +71,15 @@ Grove: реле на 5 см, ADC на 10 см (расстояние до PORT.A 
 | Позиция | Кол-во | Вариант | Цена | Ссылка |
 |---|---|---|---|---|
 | Клапан 2W040-10, латунь, NC, прямого действия, Ø4, 0-10 bar, G3/8 | 1 | Barss body, DC12V | 15.99 | [item](https://de.aliexpress.com/item/1005012169759347.html) |
-| M5Stack Unit 2Relay (2 канала по 8 A, управление G1 + G2 с одного PORT.B) | 1 | | 5.69 | [item](https://de.aliexpress.com/item/1005003542088095.html) |
+| M5Stack Unit 2Relay (2 канала по 8 A, управление G1 + G2 с одного PORT.B), с 04.12 запасной и для стенда | 1 | | 5.69 | [item](https://de.aliexpress.com/item/1005003542088095.html) |
 | Ниппель латунь 1/8 × 3/8 BSP (манифолд → клапан) | 2 (1 запасной) | 1-3 FEN | 0.70 / шт | [item](https://de.aliexpress.com/item/1005004331156711.html) |
 | Глушитель 3/8 BSP, спечённая бронза | 1 | Flat, 3/8 | 0.76 | [item](https://de.aliexpress.com/item/1005009896551730.html) |
-| Модуль контроля напряжения 0-25 V (делитель 30k/7,5k, 1:5), на G15 | 1 | | 0.90 | [item](https://de.aliexpress.com/item/1005006781914705.html) (вариант: [0.67](https://de.aliexpress.com/item/1005006962265080.html)) |
+| Модуль контроля напряжения 0-25 V (делитель 30k/7,5k, 1:5), с 04.12 запасной и для стенда | 1 | | 0.90 | [item](https://de.aliexpress.com/item/1005006781914705.html) (вариант: [0.67](https://de.aliexpress.com/item/1005006962265080.html)) |
 
 Уже есть из прошлых заказов: Grove 5 см, 1N4007 (диод на катушку клапана), бондовая шайба 1/8, PTFE, кольцевой наконечник (масса клапана у манифолда),
 провод OG (клапан) и BK. Ввод M12 тот же. С 29.11 оранжевый через ввод питания не идёт: он в левом вводе вместе с VT и Grove, в правом только RD и BK.
 Mini 3A Relay из первого заказа остаётся запасным.
-Модуль 0-25 V: на дне справа на 3M VHB, VCC и GND цепочкой от клемм DinMeter, вторым проводом в сдвоенной гильзе (с 03.12), выход S на белую жилу G15 кабеля Grove от PORT.A (перерезать сразу у разъёма PORT.A, соединитель с припоем -X6a). Чертёж: box_cust_def.png, схема: power_schematic_def.png.
+С 04.12 вместо модуля и 2Relay плата реле -A2 (раздел ниже). Было: модуль 0-25 V на дне справа на 3M VHB, VCC и GND цепочкой от клемм DinMeter, вторым проводом в сдвоенной гильзе (с 03.12), выход S на белую жилу G15 кабеля Grove от PORT.A (перерезать сразу у разъёма PORT.A, соединитель с припоем -X6a). Чертёж: box_cust_def.png, схема: power_schematic_def.png.
 Монтаж: ниппель в свободный порт 1/8 BSPP манифолда на бондовой шайбе, клапан на ниппель (PTFE на 3/8), глушитель на выход клапана.
 
 ## Пневматика (решено 18.11.2026)
@@ -115,8 +115,25 @@ Mini 3A Relay из первого заказа остаётся запасным
 | ~~WAGO 221-415 (5 мест) и 221-413 (3 места)~~ не нужно, заменено 03.12 цепочкой | 0 | было -X1 / -X2 внутри коробки | набор или поштучно в любом строймаркете | [набор WAGO 61 шт, BerryBase](https://www.berrybase.ch/wago-klemmen-set-61-teilig-27x-221-412-20x-221-413-14x-221-415) |
 | Резистор 10 кОм, металлоплёночный, 0,6 Вт | 1 | -R1 в YE (G13) у PORT.A | | [BerryBase](https://www.berrybase.ch/en/metal-film-resistor-10.0-kohm-0.6w-1-0207-axial-through-hole-mounting) |
 | TVS 1.5KE27A, однонаправленный, DO-201 | 1 | -V4 на клеммах DinMeter, по желанию | | [Distrelec](https://www.distrelec.ch/de/tvs-diode-unidirektional-23-1v-40-5a-do-201-littelfuse-5ke27a/p/30262554) |
-| Сдвоенные гильзы 2×0,5 мм² (twin ferrules), несколько штук | 6-10 | 2 провода в одной клемме: DinMeter +12 V и GND, модуль VCC, 2Relay A1 (с 03.12) | | ссылка: подобрать |
+| ~~Сдвоенные гильзы 2×0,5 мм² (twin ferrules)~~ не нужны с 04.12, мосты на плате реле | 0 | 2 провода в одной клемме: DinMeter +12 V и GND, модуль VCC, 2Relay A1 (с 03.12) | | ссылка: подобрать |
 | M5Stack Unit 2Relay (U131) с Grove 20 см | 1 | стенд раньше посылки AliExpress (9-18.12) | 6.80 | [BerryBase](https://www.berrybase.ch/en/m5stack-2-channel-spst-relay-unit) |
 | Seeed Grove без защёлки 20 см, 5 шт | 1 | Grove к реле на стенде | 2.25 | [BerryBase](https://www.berrybase.ch/en/seeed-grove-universal-4-pin-cable-non-fixing-20cm-pack-of-5) |
 
 Конденсатор -C1 100 нФ по желанию. [Super Seal 5P](https://de.aliexpress.com/item/32954133958.html) больше не нужен, оранжевый провод через ввод питания не идёт.
+
+## Плата реле -A2 (решено 04.12.2026)
+
+Вместо Unit 2Relay и модуля 0-25 V. Сборка и раскладка: [electrical/relay_board/README.md](../electrical/relay_board/README.md).
+
+| Позиция | Кол-во | Зачем | Ссылка |
+|---|---|---|---|
+| Реле SRD-12VDC-SL-C (Songle, 12 V, 5 выводов) | 2 | K1 клапан, K2 компрессор | [AliExpress](https://de.aliexpress.com/item/1005003042317058.html) |
+| Набор транзисторов с BC337 (TO-92) | 1 | Q1, Q2 | [AliExpress](https://de.aliexpress.com/item/1005009317158520.html) |
+| Набор резисторов (1k, 10k, 30k, 7,5k) | 1 | R1-R7 | [AliExpress](https://de.aliexpress.com/item/1005008004058388.html) |
+| Клеммники KF301 5,08 мм, 2P и 3P | 3 × 2P + 1 × 3P | X1-X4 | [AliExpress](https://de.aliexpress.com/item/32867118953.html) |
+| Макетка 5 × 7 см, двусторонняя | 1 | плата | [AliExpress](https://de.aliexpress.com/item/1005003531759667.html) |
+| 1N4007 | 3 | V1, V5, V6 (уже есть) | [AliExpress](https://www.aliexpress.com/item/1005011587181638.html) |
+| TVS 1.5KE27A | 1 | V4 по желанию (та же позиция, что в разделе 29.11) | [Distrelec](https://www.distrelec.ch/de/tvs-diode-unidirektional-23-1v-40-5a-do-201-littelfuse-5ke27a/p/30262554) |
+| Керамика 100 нФ | 1-2 | C2, C1 по желанию | ссылка: подобрать |
+
+Сдвоенные гильзы больше не нужны: DinMeter питается одной парой от X2, остальные мосты дорожками на плате.
