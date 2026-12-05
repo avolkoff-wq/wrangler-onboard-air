@@ -21,8 +21,8 @@ POD_X = 50.0         # centre of the DinMeter along the cap
 BASE_GAP = 1.0       # front plate low edge above the cap face
 EMBED = 0.6          # wedge sinks into the cap shell so it prints as one part
 
-PLATE_L, PLATE_W = 58.0, 35.0   # front face, bezel 53 x 30 sits on its flat middle; long side along X
-ROUND = 3.0                     # edge radius of the front face
+PLATE_L, PLATE_W = 60.0, 36.0   # front face; the flat part is (L - 2 ROUND) x (W - 2 ROUND) = 57 x 33, bezel 53 x 30 sits inside it
+ROUND = 1.5                     # edge radius of the front face (hull of spheres: the flat face shrinks by 2 ROUND)
 CUT_L, CUT_W = 45.6, 23.1       # 1/32 DIN 45 x 22.5 + print clearance
 FRONT = 2.0                     # front wall = panel thickness for the back clip
 BODY_L, BODY_W, BODY_D = 49.0, 27.0, 36.0  # room behind the panel: body ~26 + plugs, clip arms
