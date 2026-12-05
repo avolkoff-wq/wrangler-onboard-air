@@ -5,10 +5,10 @@ Needs firmware 0.5.0+ (bin/wrangler_air.bin, USB is always on; menu DEMO for the
 --plot also needs matplotlib).
 
 Usage:
-  python3 tools/serial_log.py /dev/ttyACM0 run.csv            # Linux; macOS: /dev/cu.usbmodem*; Windows: COM5
-  python3 tools/serial_log.py /dev/ttyACM0 run.csv --plot     # after Ctrl+C draw pressure, target, compressor / valve bands
-  python3 tools/serial_log.py --plot-only run.csv             # draw a saved CSV again
-  python3 tools/serial_log.py /dev/ttyACM0 run.csv --cmd "pulse k1"   # send one command first (status, log, runs, run <id>, clear, pulse k1, pulse valve, help)
+  python3 bench/serial_log.py /dev/ttyACM0 run.csv            # Linux; macOS: /dev/cu.usbmodem*; Windows: COM5
+  python3 bench/serial_log.py /dev/ttyACM0 run.csv --plot     # after Ctrl+C draw pressure, target, compressor / valve bands
+  python3 bench/serial_log.py --plot-only run.csv             # draw a saved CSV again
+  python3 bench/serial_log.py /dev/ttyACM0 run.csv --cmd "pulse k1"   # send one command first (status, log, runs, run <id>, clear, pulse k1, pulse valve, help)
 
 Every line from the device is echoed to the terminal. LIVE lines (twice per second during runs, LEARN and OUTPUT TEST)
 go to the CSV: t_s, bar, est, phase, k1, valve, target. The target comes from the last RUN line of the log.

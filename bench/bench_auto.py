@@ -8,12 +8,12 @@
 3. CALIBRATE with `fake` as the gauge (0 / ~1 / ~2 / ~3 bar, the dial left at the raw value): must end CAL_DONE near a = 1.
 Leaves the device as found: DEMO off, fake off, learning forgotten, main screen.
 
-Usage: python3 tools/bench_auto.py [port] [log file]     (needs pyserial; the PlatformIO python has it)"""
+Usage: python3 bench/bench_auto.py [port] [log file]     (needs pyserial; the PlatformIO python has it)"""
 import datetime, glob, sys, time
 import serial
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else [p for p in glob.glob('/dev/cu.usbmodem*') if 'RFCY' not in p][0]
-LOG = sys.argv[2] if len(sys.argv) > 2 else 'logs/bench_auto_%s.txt' % datetime.date.today().strftime('%Y%m%d')
+LOG = sys.argv[2] if len(sys.argv) > 2 else 'bench/logs/bench_auto_%s.txt' % datetime.date.today().strftime('%Y%m%d')
 s = serial.Serial(PORT, 115200, timeout=0.05)
 log = open(LOG, 'a', buffering=1)
 buf = b''

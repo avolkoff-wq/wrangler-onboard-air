@@ -27,7 +27,7 @@ object SceneArt {
     private val path = Path()
     private val r = RectF()
     private var t = 0f
-    // ---------- the owner's Jeep: JeepShape.LAYERS (tools/jl_blueprint.py, read off his photos), drawn as they are ----------
+    // ---------- the owner's Jeep: JeepShape.LAYERS (ui/jl_blueprint.py, read off his photos), drawn as they are ----------
     private const val REAR_X = JeepShape.REAR_X; private const val FRONT_X = JeepShape.FRONT_X
     private const val WHEEL_Y = JeepShape.WHEEL_Y; private const val WHEEL_R = JeepShape.WHEEL_R
     private const val TYRE_R = JeepShape.WHEEL_R            // 33 in tyres, to scale

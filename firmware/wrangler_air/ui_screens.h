@@ -87,7 +87,7 @@ void drawHoldBar() {
 }
 
 // idle screen and the CUSTOM value screen (edit = true): icon, big target value, unit, preset name and, below a
-// coloured rule, the live pressure and what a start would do (spec: docs/screen/screen_mockup_idle_direction.py)
+// coloured rule, the live pressure and what a start would do (spec: ui/screens/screen_mockup_idle_direction.py)
 void drawIdle(bool edit) {
   dlClear(TFT_BLACK);
   const int p = settings.preset;

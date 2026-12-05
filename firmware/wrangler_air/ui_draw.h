@@ -127,7 +127,7 @@ int drawTopBar(const String& t) {
   return 4 + k * canvas.fontHeight();
 }
 
-// ---------- screen graphics (spec: docs/screen/screen_mockup.py, M5GFX primitives only) ----------
+// ---------- screen graphics (spec: ui/screens/screen_mockup.py, M5GFX primitives only) ----------
 uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) { return canvas.color565(r, g, b); }
 // icon colours: with iconDim (idle, no air) everything is drawn in greys, half the brightness
 bool iconDim = false;
@@ -154,7 +154,7 @@ void fillConvex(const float (*p)[2], int n, uint16_t c) {
     canvas.fillTriangle(lroundf(p[0][0]), lroundf(p[0][1]), lroundf(p[i][0]), lroundf(p[i][1]), lroundf(p[i + 1][0]), lroundf(p[i + 1][1]), c);
 }
 
-// SUV side view, nose to the right: the owner's reference mask (suv_bitmap.h, spec docs/screen/sim2.py suv()), 40 units long,
+// SUV side view, nose to the right: the owner's reference mask (suv_bitmap.h, spec ui/screens/sim2.py suv()), 40 units long,
 // pushed rotated and zoomed. (x, y) = ground under the rear wheel, s = px per unit, ang in degrees (negative = nose up)
 constexpr float SUV_LEN = 40.0f, SUV_WB = 40.0f * (760 - 186.5f) / 891;   // length, wheelbase (units)
 M5Canvas suvSpr(&canvas);
@@ -180,7 +180,7 @@ static const float PEBBLES[][3] = {
   {25.7f,2.5f,1.4f}, {22.7f,4.0f,1.1f}, {21.9f,4.8f,1.4f}, {18.2f,3.8f,1.4f}, {12.1f,2.8f,0.8f}, {44.5f,5.5f,1.4f}, {36.2f,4.3f,1.1f},
   {50.2f,5.1f,1.4f}, {5.4f,4.1f,1.4f}, {43.2f,3.8f,1.1f}, {6.5f,3.4f,1.4f}, {51.5f,1.9f,0.8f} };
 
-// scenery behind the icon (spec: docs/screen/sim2.py scenery(), fir(), cactus(), sun(), peak()), drawn before terrain and SUV
+// scenery behind the icon (spec: ui/screens/sim2.py scenery(), fir(), cactus(), sun(), peak()), drawn before terrain and SUV
 #define C_TREE  ic(40, 125, 60)
 #define C_CACT  ic(70, 160, 80)
 #define C_SUN   ic(255, 200, 40)

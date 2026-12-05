@@ -1,4 +1,4 @@
-// SUV side silhouette, white-on-black mask from the owner's reference image (docs/screen/suv_mask.png), nose to the right.
+// SUV side silhouette, white-on-black mask from the owner's reference image (ui/screens/suv_mask.png), nose to the right.
 // 1 bit per pixel, MSB first, rows top to bottom. Pivot = ground under the rear wheel.
 #pragma once
 #include <stdint.h>

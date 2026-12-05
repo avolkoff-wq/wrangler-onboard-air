@@ -24,7 +24,7 @@ Grove: реле на 5 см, ADC на 10 см (расстояние до PORT.A 
 
 | Кабельный ввод M12 IP68, нейлон, 3-6,5 мм | 1 лот | M12 Black, 10 шт | 2.82 | [item](https://www.aliexpress.com/item/1005006830465138.html) |
 
-Чертёж: [enclosure/box_cust_def.png](../enclosure/box_cust_def.png).
+Чертёж: [hardware/enclosure/box_cust_def.png](../hardware/enclosure/box_cust_def.png).
 
 ## Провод и соединения
 
@@ -104,7 +104,7 @@ Mini 3A Relay из первого заказа остаётся запасным
 |---|---|---|---|
 | Набор герморазъёмов 1-6 pin, 254PCS: 1P ×8, 2P ×6, 3P ×4, 4P ×5 пар, по 52 контакта | 1 | 14.11 | [заказан 19.11](https://www.aliexpress.com/item/1005005818016241.html) |
 
-Используются (с 29.11): -X7 вход 2P и -X8 выход 2P (1 VT, 2 OG), оба из набора; датчик на своём -X6 [JST JWPF 3P](https://www.aliexpress.com/item/1005009147794864.html) на конце Grove 2 м. Пара [AMP Super Seal 5P](https://de.aliexpress.com/item/32954133958.html) больше не нужна (из корзины убрать). Распиновка, мама и папа: electrical/connectors_pinout.png.
+Используются (с 29.11): -X7 вход 2P и -X8 выход 2P (1 VT, 2 OG), оба из набора; датчик на своём -X6 [JST JWPF 3P](https://www.aliexpress.com/item/1005009147794864.html) на конце Grove 2 м. Пара [AMP Super Seal 5P](https://de.aliexpress.com/item/32954133958.html) больше не нужна (из корзины убрать). Распиновка, мама и папа: hardware/electrical/connectors_pinout.png.
 
 ## Добавить (29.11)
 
@@ -123,7 +123,7 @@ Mini 3A Relay из первого заказа остаётся запасным
 
 ## Плата реле -A2 (решено 04.12.2026)
 
-Вместо Unit 2Relay и модуля 0-25 V. Сборка и раскладка: [electrical/relay_board/README.md](../electrical/relay_board/README.md).
+Вместо Unit 2Relay и модуля 0-25 V. Сборка и раскладка: [hardware/relay_board/README.md](../hardware/relay_board/README.md).
 
 | Позиция | Кол-во | Зачем | Ссылка |
 |---|---|---|---|

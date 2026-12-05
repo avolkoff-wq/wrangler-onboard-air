@@ -534,7 +534,7 @@ def schematic_svg():
 
     # frame of the board
     o.append('<rect x="190" y="60" width="830" height="780" fill="none" stroke="#111" stroke-width="1.2" stroke-dasharray="10 4 2 4"/>')
-    txt(o, 196, 52, "-A2  плата реле 70 × 50 (electrical/relay_board)", "d", "start")
+    txt(o, 196, 52, "-A2  плата реле 70 × 50 (hardware/relay_board)", "d", "start")
     RAIL = 110
     # X1 input + TVS, X2 to DinMeter
     o.append('<rect x="176" y="90" width="28" height="80" fill="#fff" stroke="#111" stroke-width="1.5"/>')

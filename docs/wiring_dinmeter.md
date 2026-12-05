@@ -1,6 +1,6 @@
 # Проводка DinMeter (схема C, ред. 04.12.2026)
 
-DinMeter стоит в коробке -A0 вместе с платой реле -A2 ([electrical/relay_board](../electrical/relay_board/README.md)), она заменила Unit 2Relay и модуль 0-25 V. Схема: `electrical/power_schematic_def.png`, разъёмы: `electrical/connectors_pinout.png`, закупка: [bom.md](bom.md).
+DinMeter стоит в коробке -A0 вместе с платой реле -A2 ([hardware/relay_board](../hardware/relay_board/README.md)), она заменила Unit 2Relay и модуль 0-25 V. Схема: `hardware/electrical/power_schematic_def.png`, разъёмы: `hardware/electrical/connectors_pinout.png`, закупка: [bom.md](bom.md).
 
 ## Питание
 

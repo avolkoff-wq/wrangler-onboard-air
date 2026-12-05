@@ -4,7 +4,7 @@
 
 - Раскладка, вид сверху и снизу (зеркально): [relay_board_layout.png](relay_board_layout.png)
 - Схема платы: [relay_board_schematic.png](relay_board_schematic.png)
-- Общая схема: [../power_schematic_def.png](../power_schematic_def.png)
+- Общая схема: [../power_schematic_def.png](../electrical/power_schematic_def.png)
 - Генератор и проверка связности: `python3 relay_board.py` (рисует обе картинки)
 
 Обозначения: на плате K1 = клапан (G1, WH PORT.B), K2 = компрессор (G2, YE PORT.B). На прежней схеме это K1.1 и K1.2, в прошивке K4 / VALVE и K1.

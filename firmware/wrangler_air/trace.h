@@ -49,7 +49,7 @@ class Trace {
 };
 
 // Graph page script: draw(csvText, psi) fills <svg id=g> and <div id=h>. Plain JS + SVG, no libraries, works offline.
-// Used by the Wi-Fi page (/run?id=...) and by the desk test for docs/screen/run_graph_example.html.
+// Used by the Wi-Fi page (/run?id=...) and by the desk test for ui/screens/run_graph_example.html.
 static const char TRACE_GRAPH_HTML_HEAD[] = R"HTML(<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>
 <title>Wrangler Air run</title>
 <style>body{font:14px Arial,sans-serif;margin:10px;background:#fff;color:#111}#h{margin:4px 0 8px;color:#333}

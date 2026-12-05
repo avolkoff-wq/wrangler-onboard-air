@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""SUV mask (screen/suv_mask.png 512 px, or firmware suv_bitmap.h) -> smooth vector contours for the phone app (android/.../JeepShape.kt).
+"""SUV mask (ui/screens/suv_mask.png 512 px, or firmware suv_bitmap.h) -> smooth vector contours for the phone app (android/.../JeepShape.kt).
 Pure Python: blur the 1-bit mask, trace the 0.5 level with marching squares (linear interpolation), drop tiny
 contours, simplify (Douglas-Peucker) and round the corners (Chaikin). Coordinates stay in mask pixels."""
 import re, sys, math
 src, dst = sys.argv[1], sys.argv[2]
 P = 2  # border
 if src.endswith('.png'):
-    # 0.7.3, owner: the full 512 px reference mask (screen/suv_mask.png), with the spare wheel, the door lines and the dark
+    # 0.7.3, owner: the full 512 px reference mask (ui/screens/suv_mask.png), with the spare wheel, the door lines and the dark
     # gap between the wheels and the arches that the 128 px firmware copy loses. 8-bit grey PNG, decoded here (no PIL).
     import zlib, struct
     d = open(src, 'rb').read(); p = 8; idat = b''; W = H = 0
@@ -125,7 +125,7 @@ lines = []
 for l in res: lines.append('        floatArrayOf(' + ', '.join(f'{x}f, {y}f' for x, y in l) + '),')
 open(dst, 'w').write(f'''package air.wrangler
 
-/** Jeep side silhouette as smooth contours, traced from the DinMeter's mask (tools/suv_vector.py, generated).
+/** Jeep side silhouette as smooth contours, traced from the DinMeter's mask (ui/suv_vector.py, generated).
  *  Mask pixels, nose to the right; fill even-odd (windows are holes). Pivot = ground under the rear wheel. */
 object JeepShape {{
     const val W = {W}f; const val H = {H}f

@@ -363,7 +363,7 @@ def power_svg_iec():
 
 
 def power_svg_iec_def():
-    """Schematic C (rev 04.12.2026): own relay board -A2 (electrical/relay_board) replaces Unit 2Relay and the 0-25 V module.
+    """Schematic C (rev 04.12.2026): own relay board -A2 (hardware/relay_board) replaces Unit 2Relay and the 0-25 V module.
     Power in on 2 wires through the right gland straight into -A2:X1; -A2:X2 feeds the DinMeter with one wire per terminal;
     -W1 (PORT.B) and -W3 (PORT.A) are Grove cables soldered into the board; -V1, -R1/-C1, the divider and -V4 live on the board.
     Circuit diagram in IEC 60617 / IEC 61082 style, wire colour codes per IEC 60757."""
@@ -482,10 +482,10 @@ def power_svg_iec_def():
     gland(GB - 10, GR + 10)
     lab(300, 58, "ввод M12 правый: 2 провода, RD +12 В и BK масса, прямо на -A2:X1", "c", "start")
 
-    # ---- -A2 relay board (electrical/relay_board) ----
+    # ---- -A2 relay board (hardware/relay_board) ----
     AX0, AX1, AY0, AY1 = 420, 780, 300, 615
     o.append(f'<rect x="{AX0}" y="{AY0}" width="{AX1-AX0}" height="{AY1-AY0}" class="b" stroke-width="2"/>')
-    lab(AX0 + 6, AY0 - 6, "-A2  плата реле (electrical/relay_board)", "d", "start")
+    lab(AX0 + 6, AY0 - 6, "-A2  плата реле (hardware/relay_board)", "d", "start")
     X1G, X1P = 330, 350                        # -A2:X1 2 GND, 1 +12 V
     L((296, GB), (340, GB), (340, X1G), (AX0 - 3, X1G), c="BK")
     L((296, GR), (320, GR), (320, X1P), (AX0 - 3, X1P), c="RD")
@@ -571,7 +571,7 @@ def power_svg_iec_def():
     lab(178, 939, "1 RD · 2 BK · 3 YE", "c")
 
     notes = ("-X7 вход 2P: 1 RD +12 В после -F1, 2 BK масса. Правый ввод M12: только эти 2 провода, прямо в -A2:X1.",
-             "-A2 плата реле (electrical/relay_board) вместо Unit 2Relay и модуля 0-25 V: K1 клапан (G1), K2 компрессор (G2), делитель 1:5 на G15, -R1 в G13, -V1 в VT.",
+             "-A2 плата реле (hardware/relay_board) вместо Unit 2Relay и модуля 0-25 V: K1 клапан (G1), K2 компрессор (G2), делитель 1:5 на G15, -R1 в G13, -V1 в VT.",
              "DinMeter питается одной парой от -A2:X2 (по жиле в клемме). Мосты +12 В и GND только дорожками на плате: без скруток, WAGO и сдвоенных гильз.",
              "-W1 (PORT.B) и -W3 (PORT.A): Grove-кабели, разъём у платы отрезан, жилы впаяны в плату. RD 5V от PORT.B не подключён, изолирован.",
              "-X8 выход 2P: 1 VT к ARB (через -V1 на плате и -X3), 2 OG к клапану. Левый ввод M12: VT, OG и Grove 2 м -W2. Масса клапана на шпильку у манифолда.",

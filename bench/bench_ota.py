@@ -6,7 +6,7 @@ import serial
 
 REPO = __import__('os').path.dirname(__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 BIN = REPO + '/firmware/bin/wrangler_air.bin'
-LOG = open(REPO + '/logs/bench_ota_%s.txt' % datetime.date.today().strftime('%Y%m%d'), 'a', buffering=1)
+LOG = open(REPO + '/bench/logs/bench_ota_%s.txt' % datetime.date.today().strftime('%Y%m%d'), 'a', buffering=1)
 PORT = [p for p in glob.glob('/dev/cu.usbmodem*') if 'RFCY' not in p][0]
 s = serial.Serial(PORT, 115200, timeout=0.05)
 buf = b''
