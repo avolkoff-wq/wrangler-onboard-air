@@ -16,7 +16,7 @@ import numpy as np
 import manifold3d as mf
 import trimesh
 
-TILT = 20.0          # deg, upper end lifted off the cap face
+TILT = 25.0          # deg, upper end lifted off the cap face
 POD_X = 50.0         # centre of the DinMeter along the cap
 BASE_GAP = 1.0       # front plate low edge above the cap face
 EMBED = 0.6          # wedge sinks into the cap shell so it prints as one part

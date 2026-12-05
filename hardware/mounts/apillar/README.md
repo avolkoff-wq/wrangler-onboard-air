@@ -3,9 +3,9 @@
 Upper red cap of the driver-side grab handle with a wedge and a 1/32 DIN cutout, one printed part.
 
 - `apillar_wedge.stl`: print this. DinMeter long side along the cap, no turn. The upper (wide) end is
-  lifted off the pillar by TILT = 20 deg; the wedge flows onto the whole cap outline, front face R3.
+  lifted off the pillar by TILT = 25 deg (owner, 05.12); the wedge flows onto the whole cap outline, front face R3.
 - `make_wedge.py`: builds it. Parameters at the top: TILT, POD_X, PLATE size, ROUND.
-- `apillar_wedge.png`: preview.
+- `apillar_wedge.png`: drawing (side section with the angle, parameters), built by `make_preview.py`.
 - `A_pillar_cap-without_ball.stl`: base cap, [Jeep JL A pillar cap (with ball mount)](https://www.thingiverse.com/thing:4238093)
   by livesdE, CC BY-NC-SA. This remix keeps the same license.
 
