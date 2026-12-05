@@ -294,4 +294,4 @@ DinMeter остаётся в коробке -A0 (перенос в ручку п
 ## 2026-12-05 Bench: relay clicks confirmed
 - Phone app OUTPUT TEST, DinMeter on the lab supply (still 0.8.0). At 8.9 V on AUX1 the compressor relay clicked unevenly: LOW VOLTAGE (below LOW_V 11.5 V for 2 s with K1 on) switched K1 off between taps. The valve has no such guard and clicked evenly. The guard did its job; LOW_V unchanged.
 - Supply 12.4 V (module 12.2 V): COMPRESSOR 3 x on/off at ~2.5 s, DEFLATE VALVE 3 x; the owner confirms both relays click evenly.
-- App: the first knob tap after tapping a row in OUTPUT TEST does nothing. Not fixed yet.
+- App, checked in ScreenView.tap(): not a bug. A tap on a row moves the DinMeter cursor there and sends PRESS, so in OUTPUT TEST the row tap itself switches the output on; the knob tap after it switched it off. The "first tap does nothing" on 05.12 was my misreading.
