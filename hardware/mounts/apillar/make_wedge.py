@@ -65,7 +65,7 @@ plate = mf.Manifold.batch_hull(corners)
 cap_hull = to_mf(cap_tm.convex_hull)
 wedge = mf.Manifold.batch_hull([place(plate), cap_hull]) - cap_hull.translate([0, 0, -EMBED])
 
-cut = place(mf.Manifold.cube([CUT_L, CUT_W, FRONT * 3], center=True).translate([PLATE_L / 2, 0, -FRONT]))
+cut = place(mf.Manifold.cube([CUT_L, CUT_W, 30.0], center=True).translate([PLATE_L / 2, 0, -FRONT - 1 + 15.0]))  # window: from below the panel to 14 mm above the face, so the wedge hull leaves no skin over it
 body = place(mf.Manifold.cube([BODY_L, BODY_W, BODY_D]).translate([(PLATE_L - BODY_L) / 2, -BODY_W / 2, -FRONT - BODY_D]))
 inner = mf.Manifold.batch_hull([place(mf.Manifold.cube([PLATE_L - 4, PLATE_W - 4, 0.5], center=True)
                                       .translate([PLATE_L / 2, 0, -FRONT - 0.3])),
