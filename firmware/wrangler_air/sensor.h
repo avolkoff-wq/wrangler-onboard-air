@@ -53,21 +53,28 @@ class Sensor {
   static inline float simFlow = 0;           // 0..1 compressor flow
   static inline uint32_t simLast = 0;
   static inline float simK = 1.0f;           // desk test: 4 = a quarter of the air volume (one wheel on the line)
+  // 0.8.3 desk tests: offset from the flow (physical: the same for any volume) instead of SIM_C x rise; an open hose end
+  // (simLeak, 1/s of the gauge pressure); the compressor running without K1 (simAux = AUX2)
+  static inline bool  simFlowOff = false;
+  static inline float simLeak = 0;
+  static inline bool  simAux = false;
+  static inline float simNoise = SIM_NOISE;
  private:
   float simTyre() {
     const uint32_t now = millis();
     if (!simLast) simLast = now;
     const float dt = (now - simLast) / 1000.0f; simLast = now;
-    const bool on = digitalRead(PIN_K1) == HIGH;
+    const bool on = digitalRead(PIN_K1) == HIGH || simAux;
     simFlow += ((on ? 1.0f : 0.0f) - simFlow) * min(1.0f, dt / SIM_SPINUP_S);
     const float rise = SIM_RATE * simK * simFlow * max(0.0f, 1.0f - simP / SIM_PMAX);
     simP += rise * dt;
     // deflate valve (K4): choked outflow, absolute pressure falls exponentially; the line reads low while it flows
     const bool vent = PIN_K4 >= 0 && digitalRead(PIN_K4) == HIGH;
     const float fall = vent ? (simP + P_ATM) / SIM_TAU_D * simK : 0;
-    simP = max(0.0f, simP - fall * dt);
-    const float noise = SIM_NOISE * ((float)random(-1000, 1000) / 1000.0f);
-    const float reading = max(0.0f, simP + SIM_C * rise - SIM_C_D * fall) + noise;
+    simP = max(0.0f, simP - fall * dt - simLeak * simP * dt);
+    const float noise = simNoise * ((float)random(-1000, 1000) / 1000.0f);
+    const float offs = simFlowOff ? SIM_C * SIM_RATE * simFlow * max(0.0f, 1.0f - simP / SIM_PMAX) : SIM_C * rise;
+    const float reading = max(0.0f, simP + offs - SIM_C_D * fall) + noise;
     return (reading / SENSOR_FS * SENSOR_SPAN + SENSOR_V0) / DIVIDER;
   }
  private:

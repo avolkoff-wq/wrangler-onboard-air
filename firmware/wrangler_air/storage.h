@@ -28,6 +28,8 @@ struct Settings {
   bool  bt      = true;           // menu BLUETOOTH: on by default (owner, 24.11; bench: 0 ADC2 fails with a phone connected)
   bool  vchk2   = true;
   bool  pchk    = true;           // menu PUMP CHECK: watch for the compressor running with its output off           // menu VALVE CHECK: watch for a valve stuck open while idle           // menu WATCHDOG: 5 s main-loop watchdog
+  bool  hosechk = true;          // menu HOSE CHECK (0.8.3): valve probe before a start, rise check from an empty line
+  bool  runchk  = true;           // menu RUN CHECK (0.8.3): hose off / wheel off / vent too fast during a run
   bool  econfirm = true;          // menu ENGINE CONFIRM: third press before inflating when the engine is off or unknown
   float engV    = ENGINE_ON_V;    // menu ENGINE ON VOLTS (0.8.2): AUX1 at or above = engine runs, off below engV - ENGINE_HYST
   float vtrim   = 1.0f;           // menu AUX1 TRIM: AUX1 volts x this, set once against a multimeter (module + ADC tolerance)
@@ -129,6 +131,8 @@ struct Settings {
     bt           = p.getBool ("bt", bt);
     vchk2        = p.getBool ("vstuck", vchk2);
     pchk         = p.getBool ("pstuck", pchk);
+    hosechk      = p.getBool ("hosechk", hosechk);
+    runchk       = p.getBool ("runchk", runchk);
     offAuto      = p.getBool ("offAuto", offAuto);
     offManual    = p.getFloat("offMan", offManual);
     offset       = p.getFloat("offset", offset);
@@ -211,6 +215,8 @@ struct Settings {
     p.putBool ("bt", bt);
     p.putBool ("vstuck", vchk2);
     p.putBool ("pstuck", pchk);
+    p.putBool ("hosechk", hosechk);
+    p.putBool ("runchk", runchk);
     p.putBool ("offAuto", offAuto);
     p.putFloat("offMan", offManual);
     p.putFloat("offset", w.offset);

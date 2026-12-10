@@ -109,7 +109,7 @@ def start_run():
         if ui()['state'] not in (0, 7, 8): return True
     return False
 
-GROUPS = [('SETUP', 5), ('SERVICE', 5), ('CONNECT', 3), ('SAFETY', 8), ('PUMP TUNING', 3), ('PRESETS', 9)]
+GROUPS = [('SETUP', 5), ('SERVICE', 5), ('CONNECT', 3), ('SAFETY', 10), ('PUMP TUNING', 3), ('PRESETS', 9)]
 def layout_pass(tag):
     go_main(); cmd('fake off', 0.6)
     for k in range(8):                                   # every preset, no pressure

@@ -198,9 +198,61 @@ void drawLearnResult() {
   push();
 }
 
+// 0.8.3, owner 10.12: every error is a full screen with what happened and what to do (spec ui/screens/error_screens_mockup.py).
+// Red = stop, something is broken or unsafe; amber = watch out, fix the hoses / engine and start again.
+struct ErrInfo { const char* title; const char* text; bool red; };
+ErrInfo errInfo(PErr e) {
+  switch (e) {
+    case PErr::NO_HOSE:   return {"CONNECT HOSES", "Air only in the manifold, no wheels on the line. Compressor not started.", false};
+    case PErr::HOSE_OFF:  return {"HOSE OFF?", "Pressure fell while pumping. Check hoses and chucks.", false};
+    case PErr::WHEEL_OFF: return {"WHEEL OFF?", "Line fills faster than at the start. A chuck came off a valve.", false};
+    case PErr::VENT_FAST: return {"VENT TOO FAST", "Air leaves faster than learned. Check hoses and chucks.", false};
+    case PErr::LEAK:      return {"NO RISE", "No rise in 60 s. Leak or compressor not running.", false};
+    case PErr::LOW_V:     return {"LOW VOLTAGE", "Below 11.5 V while pumping. Start the engine, then retry.", false};
+    case PErr::TIMEOUT:   return {"TIMEOUT", "Run took longer than 8 min. Check hoses and the compressor.", false};
+    case PErr::LOW_P:     return {"PUMP UP FIRST", "Learn deflate needs at least 1.5 bar on the line.", false};
+    case PErr::PUMP_ON:   return {"COMPRESSOR ON", "Runs without the controller. AUX2 on? Else a relay is stuck.", true};
+    case PErr::OVER:      return {"OVER 3.0 BAR", "Line above the cap. Compressor stopped, check the target.", true};
+    case PErr::SENSOR:    return {"SENSOR", "No signal from the pressure sensor. Check the sensor cable.", true};
+    case PErr::VALVE:     return {"VALVE OPEN", "Pressure falls with the valve shut. Valve stuck or leaking.", true};
+    default:              return {"ERROR", "", true};
+  }
+}
+void drawError() {
+  const ErrInfo ei = errInfo(pump.error());
+  const uint16_t bg = ei.red ? rgb(210, 20, 20) : rgb(255, 150, 0), fg = ei.red ? TFT_WHITE : TFT_BLACK;
+  dlClear(bg);
+  const int maxW = W() - 6;
+  int y = portrait() ? 14 : 6;
+  // warning triangle with "!"
+  dlArrow(W() / 2 - 13, y, 26, 22, true, fg);
+  textAt("!", W() / 2, y + 7, F_TEXT, bg, top_center);
+  y += 28;
+  // title: 12 pt bold, else 9 pt bold; portrait may split it into words, one per line
+  String tl[3]; int nt = 1; tl[0] = ei.title; Font tf = F_MID;
+  canvas.setFont(F_MID);
+  if (canvas.textWidth(ei.title) > maxW) {
+    nt = wrapText(ei.title, maxW, tl, 3);
+    bool fit = true; for (int q = 0; q < nt; q++) fit = fit && canvas.textWidth(tl[q]) <= maxW;
+    if (!fit || (!portrait() && nt > 1)) { tf = F_TEXT; canvas.setFont(F_TEXT); nt = wrapText(ei.title, maxW, tl, 3); }
+  }
+  canvas.setFont(tf); const int th = canvas.fontHeight();
+  for (int q = 0; q < nt; q++) { textAt(tl[q], W() / 2, y, tf, fg, top_center); y += th + 2; }
+  y += portrait() ? 12 : 4;
+  // explanation, wrapped to the width, regular 9 pt
+  canvas.setFont(F_SMALL);
+  String ln[8]; const int n = wrapText(ei.text, maxW, ln, 8);
+  for (int q = 0; q < n; q++) { textAt(ln[q], W() / 2, y, F_SMALL, fg, top_center); y += 17; }
+  // hint bar
+  dlFillRect(0, H() - 18, W(), 18, TFT_BLACK);
+  drawHint("press: OK", TFT_WHITE);
+  push();
+}
+
 void drawMain() {
   const PState st = pump.state();
   if (st == PState::IDLE) { drawIdle(false); return; }
+  if (st == PState::ERROR) { drawError(); return; }
   const bool test = pump.testMode() != Mode::NONE;
   if (test && st == PState::DONE) { drawLearnResult(); return; }
   // background by phase: compressor pumping = dark amber, valve venting = dark blue, pauses and results = black
@@ -212,6 +264,7 @@ void drawMain() {
   const String pause = String(pump.pauseLeftMs() / 1000.0f, 1) + "s";
   String line; uint16_t col = TFT_WHITE;
   switch (st) {
+    case PState::PROBE:     line = "CHECKING HOSES"; col = TFT_SKYBLUE; break;
     case PState::SETTLE:    line = "SETTLING " + pause; col = TFT_CYAN; break;
     case PState::MEASURE:   line = "MEASURING " + pause; col = TFT_CYAN; break;
     case PState::CAL_PULSE: line = String(test ? "LEARN " : "LEARNING ") + tm; col = TFT_ORANGE; break;
@@ -324,8 +377,8 @@ void menuRow(int pos, String& label, String& value, uint8_t& kind) {
   if (i == M_SETTLE) value = setText(setIdx());
   if (i == M_SCREEN) value = rotName(settings.rot);
   if (i == M_ENGV)   value = String(settings.engV, 1) + " V";
-  if (i == M_DEMO || i == M_VALVE || i == M_VCHECK || i == M_ECONF || i == M_WDOG || i == M_VSTUCK || i == M_PSTUCK) {
-    const bool on = i == M_DEMO ? g_demo : i == M_VALVE ? settings.valve : i == M_VCHECK ? settings.vcheck : i == M_WDOG ? settings.wdog : i == M_VSTUCK ? settings.vchk2 : i == M_PSTUCK ? settings.pchk : settings.econfirm;
+  if (i == M_DEMO || i == M_VALVE || i == M_VCHECK || i == M_ECONF || i == M_WDOG || i == M_VSTUCK || i == M_PSTUCK || i == M_HOSECHK || i == M_RUNCHK) {
+    const bool on = i == M_DEMO ? g_demo : i == M_VALVE ? settings.valve : i == M_VCHECK ? settings.vcheck : i == M_WDOG ? settings.wdog : i == M_VSTUCK ? settings.vchk2 : i == M_PSTUCK ? settings.pchk : i == M_HOSECHK ? settings.hosechk : i == M_RUNCHK ? settings.runchk : settings.econfirm;
     kind = on ? 4 : 5;
   }
   if (i == M_RESET && resetArm && millis() - resetArm < 3000) { label = "PRESS AGAIN"; kind = 6; }

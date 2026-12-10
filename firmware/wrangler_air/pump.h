@@ -2,6 +2,7 @@
 // Goal: reach the target with as few compressor starts / valve openings as possible.
 //
 //  start -> SETTLE+MEASURE (static p0)
+//        -> [HOSE CHECK, air on the line] PROBE: valve PROBE_MS -> SETTLE+MEASURE -> fell > PROBE_DROP: ERR NO_HOSE
 //        -> within +/-START_BAND of the target: DONE, nothing touched
 //        -> p0 below target: INFLATE
 //             [first auto run] CAL_PULSE 15 s -> SETTLE+MEASURE -> learn
@@ -32,13 +33,13 @@
 #include "storage.h"
 #include "log.h"
 
-enum class PState { IDLE, SETTLE, MEASURE, CAL_PULSE, MAIN, TOPUP, VENT, DONE, ERROR };
-enum class PErr   { NONE, SENSOR, OVER, LEAK, TIMEOUT, LOW_P, LOW_V, VALVE, PUMP_ON };   // PUMP_ON: pressure rises with both outputs off   // VALVE: pressure falls while the valve should be shut   // LOW_P: LEARN DEFLATE below LEARN_DEF_MIN_BAR; LOW_V: AUX1 sagged
+enum class PState { IDLE, SETTLE, MEASURE, CAL_PULSE, MAIN, TOPUP, VENT, DONE, ERROR, PROBE };   // 0.8.3 PROBE last: the phone app uses the numbers
+enum class PErr   { NONE, SENSOR, OVER, LEAK, TIMEOUT, LOW_P, LOW_V, VALVE, PUMP_ON, NO_HOSE, HOSE_OFF, WHEEL_OFF, VENT_FAST };   // 0.8.3: the last four (HOSE CHECK / RUN CHECK)   // PUMP_ON: pressure rises with both outputs off   // VALVE: pressure falls while the valve should be shut   // LOW_P: LEARN DEFLATE below LEARN_DEF_MIN_BAR; LOW_V: AUX1 sagged
 enum class Phase  { START, AFTER_CAL, AFTER_MAIN, AFTER_TOPUP, AFTER_VENT };
 enum class Mode   { NONE, INF, DEF };
 // one name table for every PErr (log END, run trace header); index = (int)PErr
 inline const char* errName(PErr e) {
-  static const char* const N[] = {"NONE", "SENSOR", "OVER", "LEAK", "TIMEOUT", "LOW_P", "LOW_V", "VALVE", "PUMP_ON"};
+  static const char* const N[] = {"NONE", "SENSOR", "OVER", "LEAK", "TIMEOUT", "LOW_P", "LOW_V", "VALVE", "PUMP_ON", "NO_HOSE", "HOSE_OFF", "WHEEL_OFF", "VENT_FAST"};
   const int i = (int)e;
   return i >= 0 && i < (int)(sizeof(N) / sizeof(N[0])) ? N[i] : "UNKNOWN";
 }
@@ -53,7 +54,7 @@ class Pump {
     if (pulseT_) endPulse(s_->bar(st_->calA, st_->calB), "RUN_START");
     relay(false); valve(false);
     test_ = Mode::NONE; testOk_ = false; testRes_ = 0;
-    err_ = PErr::NONE; topups_ = 0; starts_ = 0; vents_ = 0; inBand_ = false; offTarget_ = false; mode_ = Mode::NONE; runStart_ = millis();
+    err_ = PErr::NONE; probed_ = false; probeP_ = 0; fallHits_ = 0; wheelHits_ = 0; auxHits_ = 0; refRate_ = 0; topups_ = 0; starts_ = 0; vents_ = 0; inBand_ = false; offTarget_ = false; mode_ = Mode::NONE; runStart_ = millis();
     adc2::fails = 0; g_loopMaxMs = 0;                  // failed ADC2 samples and the longest loop pass, per run, in END
     wlog::ev("RUN", wlog::kv("target", st_->target, 2) + wlog::kv("fw", FW_VERSION));
     goSettle(Phase::START);
@@ -158,6 +159,18 @@ class Pump {
       // pulses (settle, measure, vent): the line can not legally be above the cap + the largest flow offset.
       // While pumping the est_ check below fires first (est_ = line - offset, offset capped at offCap()).
       // Not for tyres that start above the cap and only get vented (starts_ == 0).
+      // HOSE CHECK from an empty line: the closed manifold alone fills ~50x faster than one tyre. Past the flow-offset
+      // step: rise faster than HOSE_RATE; or the cap within HOSE_JUMP_MS of a start from low pressure (tyres can not).
+      if (st_->hosechk && on_ && now - onT_ <= HOSE_JUMP_MS) {
+        const uint32_t el = now - onT_;
+        if (el >= HOSE_T0_MS && !hjT_) { hjT_ = now; hjBar_ = sb; }
+        const bool fast = hjT_ && now - hjT_ >= 300 && (sb - hjBar_) / ((now - hjT_) / 1000.0f) > HOSE_RATE;
+        const bool cap  = sb > TARGET_MAX + 0.1f && onBar_ < HOSE_LOW_START;   // before the est / line caps (ERR OVER)
+        if (fast || cap) {
+          wlog::ev("HOSE_JUMP", wlog::kv("on_bar", onBar_) + wlog::kv("line_bar", sb) + wlog::kv("t_ms", (float)el, 0) + wlog::kv("by", String(cap ? "CAP" : "RATE")));
+          return fail(PErr::NO_HOSE);
+        }
+      }
       if ((on_ || starts_ > 0) && sb > lineMax()) return fail(PErr::OVER);
       // the "static above the cap after our pumping" check is in onStatic(): right after a stop the line still carries
       // the flow offset and relaxes for ~1 s, so a check on the live line here gave a false ERR OVER at targets near 3.0
@@ -168,6 +181,24 @@ class Pump {
     if (on_) trackRate(now, sb);
     est_ = on_ ? sb - offsetNow() : sb;
     if (busy() && on_ && est_ > TARGET_MAX)  return fail(PErr::OVER);
+    if (busy() && on_ && st_->runchk && rateValid() && now - rcT_ >= 250) {
+      rcT_ = now;
+      const float r = rateNow();
+      fallHits_ = r < -RUN_FALL ? fallHits_ + 1 : 0;
+      if (fallHits_ >= RUN_HITS) { wlog::ev("RUN_CHECK", wlog::kv("why", String("FALL")) + wlog::kv("rate", r, 4)); return fail(PErr::HOSE_OFF); }
+      if (state_ == PState::MAIN) {
+        // reference = the rate WHEEL_LAG_MS ago (ring of 250 ms ticks): the rate only falls as pressure builds, a step up
+        // (fewer tyres on the line) stands out against its own past for WHEEL_LAG_MS
+        const int lagN = WHEEL_LAG_MS / 250;
+        if (now - onT_ >= WHEEL_REF_MS) { wr_[wrI_ % WR_N] = r; wrI_++; }
+        refRate_ = wrI_ > lagN ? wr_[(wrI_ - 1 - lagN) % WR_N] : 0;
+        wheelHits_ = (refRate_ > 0.005f && r > WHEEL_RATIO * refRate_) ? wheelHits_ + 1 : 0;
+        if (wheelHits_ >= RUN_HITS) {
+          wlog::ev("RUN_CHECK", wlog::kv("why", String("RATE_UP")) + wlog::kv("rate", r, 4) + wlog::kv("ref", refRate_, 4));
+          return fail(PErr::WHEEL_OFF);
+        }
+      }
+    }
 
     switch (state_) {
       case PState::SETTLE: {
@@ -183,8 +214,12 @@ class Pump {
             // >= WIN - 150", and with 46-48 ms loop passes (samples every ~140 ms) that never held on two checks
             // in a row, so every pause ran to SETTLE_MAX_MS (bench 24.11: settle_s=6.0 on a perfectly steady line)
             const bool full = rN_ >= 5 && now - rT_[rH_] >= SETTLE_WIN_MS - 250;
-            slope_ = full ? fabsf(rateNow()) : 99;
+            const float sr = full ? rateNow() : 0;
+            slope_ = full ? fabsf(sr) : 99;
             hits_ = slope_ < SETTLE_SLOPE ? hits_ + 1 : 0;
+            // PUMP CHECK in a run: both outputs off, yet the line keeps rising -> the compressor runs without us (AUX2)
+            auxHits_ = (st_->pchk && full && el >= AUX_AFTER_MS && sr > AUX_RISE) ? auxHits_ + 1 : 0;
+            if (auxHits_ >= AUX_HITS) { wlog::ev("AUX_RISE", wlog::kv("rate", sr, 4)); return fail(PErr::PUMP_ON); }
           }
           steady = (el >= SETTLE_MIN_MS && hits_ >= SETTLE_HITS) || el >= SETTLE_MAX_MS;
         } else {
@@ -229,6 +264,14 @@ class Pump {
         }
       } break;
 
+      case PState::PROBE:
+        if (now - t0_ >= PROBE_MS) {
+          valve(false);
+          wlog::ev("PROBE_END", wlog::kv("p_before", probeP_) + wlog::kv("line_bar", sb));
+          goSettle(Phase::START);
+        }
+        break;
+
       case PState::VENT:
         if (now - t0_ >= ventMs_) {
           valve(false);
@@ -245,7 +288,7 @@ class Pump {
   // ---------- outputs: compressor and valve are never on together ----------
   void relay(bool on) {
     if (on) valve(false);
-    if (on && !on_) { starts_++; onT_ = millis(); rN_ = 0; }
+    if (on && !on_) { starts_++; onT_ = millis(); rN_ = 0; onBar_ = s_ ? s_->bar(st_->calA, st_->calB) : 0; hjT_ = 0; rcT_ = onT_; fallHits_ = 0; wheelHits_ = 0; wrI_ = 0; }
     on_ = on; digitalWrite(PIN_K1, on ? HIGH : LOW);
   }
   void valve(bool open) {
@@ -284,7 +327,7 @@ class Pump {
                     wlog::kv("adc_fail", (float)adc2::fails, 0) + wlog::kv("loop_max_ms", (float)g_loopMaxMs, 0));
   }
   String modeName() const { return mode_ == Mode::INF ? "INF" : mode_ == Mode::DEF ? "DEF" : "-"; }
-  void goSettle(Phase ph) { phase_ = ph; state_ = PState::SETTLE; t0_ = millis(); tS_ = t0_; slope_ = 99; hits_ = 0; rN_ = 0; }
+  void goSettle(Phase ph) { phase_ = ph; state_ = PState::SETTLE; t0_ = millis(); tS_ = t0_; slope_ = 99; hits_ = 0; auxHits_ = 0; rN_ = 0; }
 
   // ---------- live rise rate while pumping ----------
   void trackRate(uint32_t now, float sb, uint32_t win = RATE_WINDOW_MS) {
@@ -383,8 +426,17 @@ class Pump {
     wlog::ev("STATIC", wlog::kv("after", String(PH[(int)phase_])) + wlog::kv("p", p) + wlog::kv("settle_s", settleEl_ / 1000.0f, 1));
     // over the cap after our own pumping, read on the settled line (tyres that start above 3 bar are fine to deflate)
     if (starts_ > 0 && p > TARGET_MAX + 0.05f) return fail(PErr::OVER);
+    if (phase_ == Phase::START && probed_) {                 // the static after the HOSE CHECK probe
+      const float drop = probeP_ - p;
+      wlog::ev("PROBE", wlog::kv("p_before", probeP_) + wlog::kv("p_after", p) + wlog::kv("drop", drop, 3));
+      if (drop > PROBE_DROP) return fail(PErr::NO_HOSE);
+    } else if (phase_ == Phase::START && st_->hosechk && DEFLATE && p > PROBE_MIN_BAR &&
+               (test_ != Mode::NONE || fabsf(p - st_->target) > START_BAND)) {
+      return probe(p);                                         // in band: nothing will be touched, no probe needed
+    }
     if (test_ != Mode::NONE) return onTestStatic(p);
     if (phase_ == Phase::START)       p0_ = p;
+    if (phase_ == Phase::AFTER_VENT && ventTooFast(before, p)) return fail(PErr::VENT_FAST);
     if (phase_ == Phase::AFTER_CAL)   learnMain(p0_, p, true);
     if (phase_ == Phase::AFTER_MAIN)  learnMain(before, p, false);
     if (phase_ == Phase::AFTER_TOPUP) learnTopup(before, p);
@@ -457,6 +509,22 @@ class Pump {
     done();
   }
 
+  // HOSE CHECK probe: one short valve opening with the compressor off; not counted as a vent
+  void probe(float p) {
+    probeP_ = p; probed_ = true;
+    relay(false); valve(true); vents_--;
+    state_ = PState::PROBE; t0_ = millis();
+    wlog::ev("PROBE_START", wlog::kv("p", p) + wlog::kv("t_ms", (float)PROBE_MS, 0));
+  }
+  // RUN CHECK: the air left much faster than the learned tau says (fewer tyres on the line, an open hose end)
+  bool ventTooFast(float pBefore, float p) const {
+    if (!st_->runchk || !st_->learnedD || pBefore - p < VENT_FAST_MIN || ventMs_ < 500) return false;
+    const float tauM = (ventMs_ / 1000.0f) / logf((pBefore + P_ATM) / (p + P_ATM));
+    const bool fast = tauM > 0 && tauM < VENT_FAST_K * st_->tauD;
+    if (fast) wlog::ev("RUN_CHECK", wlog::kv("why", String("VENT_FAST")) + wlog::kv("tau_meas", tauM, 1) + wlog::kv("tauD", st_->tauD, 1));
+    return fast;
+  }
+
   // one valve opening, timed from the exponential model
   void vent(float p) {
     // a vent below the target costs a compressor top-up, so always land a little above:
@@ -483,5 +551,8 @@ class Pump {
   float pStatic_ = 0, p0_ = 0, est_ = 0, pumpTime_ = 0, leakRef_ = 0, aim_ = 0;
   float dynStop_ = 0, estStop_ = 0, offStop_ = 0, rateStop_ = 0, slope_ = 99;
   int topups_ = 0, starts_ = 0, vents_ = 0;
+  // 0.8.3 HOSE CHECK / RUN CHECK / PUMP CHECK in a run
+  static constexpr int WR_N = 32; float wr_[WR_N] = {0}; int wrI_ = 0;
+  bool probed_ = false; float probeP_ = 0, onBar_ = 0, hjBar_ = 0, refRate_ = 0; uint32_t rcT_ = 0, hjT_ = 0; int fallHits_ = 0, wheelHits_ = 0, auxHits_ = 0;
   Averager avg_;
 };

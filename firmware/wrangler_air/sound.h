@@ -54,9 +54,10 @@ inline void refuse()         { mark(11); repeat({LOW_HZ, 110, 90}, 2); }
 inline void done()           { mark(6); repeat({HIGH_HZ, 1500, 0}, 1); }          // target reached
 inline void inBand()         { beep(2); }                                 // nothing to do, already there
 inline void offTarget()      { mark(8); repeat({LOW_HZ, 120, 100}, 3); }           // run over, result outside DONE_TOL
-// every error: three short low beeps; OVER and PUMP_ON (air with no output) a fast low series ~2 s
+// 0.8.3: the sound follows the colour of the error screen. Red (stop: OVER, PUMP_ON, SENSOR, VALVE): a fast low series ~2 s;
+// amber (watch out: hoses, engine, no rise): three short low beeps
 inline void error(PErr e) {
-  if (e == PErr::OVER || e == PErr::PUMP_ON) { mark(10); repeat({LOW_HZ, 90, 110}, 10); }
+  if (e == PErr::OVER || e == PErr::PUMP_ON || e == PErr::SENSOR || e == PErr::VALVE) { mark(10); repeat({LOW_HZ, 90, 110}, 10); }
   else { mark(9); repeat({LOW_HZ, 120, 100}, 3); }
 }
 }  // namespace sound

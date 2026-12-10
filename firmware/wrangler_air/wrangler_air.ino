@@ -76,13 +76,13 @@ int btPos = 0; uint32_t btForgetArm = 0;   // menu BLUETOOTH
 Screen screen = Screen::MAIN;
 int menuPos = 0;
 enum MenuItem { M_CAL, M_LEARN, M_SENSOR, M_OUTPUT, M_DEMO, M_UNITS, M_TYRE, M_OFFSET, M_OFFMAX, M_SETTLE, M_VALVE, M_VSTUCK, M_PSTUCK, M_VCHECK, M_VTRIM, M_ECONF, M_WDOG, M_SCREEN, M_RESET, M_UPDATE, M_WIFIPASS, M_BT, M_VERSION, M_HOURS, M_EXIT,
-  M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET, M_ENGV };   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
+  M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET, M_ENGV, M_HOSECHK, M_RUNCHK };   // 0.8.3: HOSE CHECK, RUN CHECK   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
 // 0.7.2, owner: names that explain themselves (labels only, NVS keys unchanged); same order as MenuItem
 const char* const MENU[] = {"CALIBRATE GAUGE", "LEARN TEST", "SENSOR LIVE", "OUTPUT TEST", "DEMO MODE", "UNITS", "TYRE",
   "FLOW OFFSET", "OFFSET LIMIT", "SETTLE TIME", "VALVE FITTED", "STUCK VALVE ALARM", "STUCK PUMP ALARM", "READ AUX1 VOLTS",
   "AUX1 VOLT TRIM", "ASK IF ENGINE OFF", "HANG RESTART", "SCREEN", "FORGET LEARNING", "WIFI UPDATE + LOG", "WIFI PASSWORD",
   "BLUETOOTH", "VERSION + VALUES", "COMPRESSOR HOURS", "EXIT",
-  "", "", "", "", "", "", "", "", "RESET ALL", "ENGINE ON VOLTS"};   // preset rows are named from PRESETS (ui_screens.h menuRow)
+  "", "", "", "", "", "", "", "", "RESET ALL", "ENGINE ON VOLTS", "HOSE CHECK", "RUN CHECK"};   // preset rows are named from PRESETS (ui_screens.h menuRow)
 const int MENU_N = sizeof(MENU) / sizeof(MENU[0]);
 // 0.7.2, owner: the menu in groups. Top level: TYRE (changed often), five groups, EXIT. In a group the last entry is BACK.
 // Entry codes: >= 0 a MenuItem, -1 BACK, <= -2 group (-2 - index). Hold leaves the menu from any level.
@@ -90,7 +90,7 @@ struct MenuGroup { const char* name; const int8_t* items; int n; };
 const int8_t G_SETUP[]   = {M_CAL, M_LEARN, M_UNITS, M_SCREEN, M_DEMO};
 const int8_t G_SERVICE[] = {M_SENSOR, M_OUTPUT, M_HOURS, M_RESET, M_VERSION};
 const int8_t G_CONNECT[] = {M_BT, M_UPDATE, M_WIFIPASS};
-const int8_t G_ALARMS[]  = {M_VALVE, M_VSTUCK, M_PSTUCK, M_VCHECK, M_ECONF, M_ENGV, M_WDOG, M_VTRIM};
+const int8_t G_ALARMS[]  = {M_VALVE, M_HOSECHK, M_RUNCHK, M_VSTUCK, M_PSTUCK, M_VCHECK, M_ECONF, M_ENGV, M_WDOG, M_VTRIM};
 const int8_t G_TUNING[]  = {M_OFFSET, M_OFFMAX, M_SETTLE};
 const int8_t G_PRESETS[] = {M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET};
 static_assert(N_PRESETS == 8, "menu PRESETS has one row per preset");
@@ -218,7 +218,7 @@ Mode learnItem(int i) { if (i == 0) return Mode::INF; if (DEFLATE && i == 1) ret
 char phaseChar(PState s) {
   switch (s) {
     case PState::SETTLE: return 'S'; case PState::MEASURE: return 'E'; case PState::CAL_PULSE: return 'C';
-    case PState::MAIN: return 'M'; case PState::TOPUP: return 'T'; case PState::VENT: return 'V'; default: return '-';
+    case PState::MAIN: return 'M'; case PState::TOPUP: return 'T'; case PState::VENT: return 'V'; case PState::PROBE: return 'P'; default: return '-';
   }
 }
 // newest TRACE_KEEP files stay; names sort by boot and run number
@@ -707,6 +707,8 @@ void loop() {
           case M_ENGV:    engVEdit = settings.engV; editItem = M_ENGV; screen = Screen::EDIT; break;
           case M_PSTUCK:  settings.pchk = !settings.pchk; settings.save(); break;
           case M_VSTUCK:  settings.vchk2 = !settings.vchk2; settings.save(); break;
+          case M_HOSECHK: settings.hosechk = !settings.hosechk; settings.save(); break;
+          case M_RUNCHK:  settings.runchk = !settings.runchk; settings.save(); break;
           case M_WDOG:
             settings.wdog = !settings.wdog; settings.save();
             if (settings.wdog) esp_task_wdt_add(NULL); else esp_task_wdt_delete(NULL);

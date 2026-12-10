@@ -284,6 +284,111 @@ static int regressions() {
     check(!a1 && a2 && a3 && !a4 && a5 && fabsf(s2.engV - 13.4f) < 1e-4f && fabsf(s3.engV - ENGINE_ON_V) < 1e-4f && fabsf(s4.engV - ENGINE_ON_V) < 1e-4f, m);   // out of range is the default, like vtrim
     Preferences::floats().clear(); Preferences::keepFloats() = false;
   }
+  printf("==== regressions (0.8.3 HOSE CHECK / RUN CHECK)\n");
+  {   // 34-43: hoses off (closed manifold ~0.2 L = simK 1000), hose off / wheel off / AUX2 / vent too fast during a run
+    auto fresh = [&](Settings& st, Pump& p, Sensor& s) { g_demo = true; g_fakeV = -1; g_valve = true; p.begin(&s, &st);
+      Sensor::simFlowOff = true; Sensor::simLeak = 0; Sensor::simAux = false; Sensor::simK = 1; };
+    auto stepUntil = [&](Pump& p, Sensor& s, auto cond, uint32_t maxMs) { uint32_t t0 = g_ms; while (p.busy() && !cond() && g_ms - t0 < maxMs) step(p, s, 20); };
+    char m[200];
+    {   // manifold holds 2.3 bar, hoses off: the probe catches it, the compressor never starts
+      Settings st; Sensor s; Pump p; fresh(st, p, s);
+      Sensor::simK = 1000; Sensor::simP = 2.3f; st.target = 1.2f; s.update(); p.start(); runToEnd(p, s);
+      snprintf(m, sizeof m, "manifold 2.3 bar, hoses off: ERR %s, starts %d (NO_HOSE, 0)", errName(p.error()), p.starts());
+      check(p.error() == PErr::NO_HOSE && p.starts() == 0, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // AUX2 filled the manifold to 7 bar: same, no compressor, no ERR OVER
+      Settings st; Sensor s; Pump p; fresh(st, p, s);
+      Sensor::simK = 1000; Sensor::simP = 7.0f; st.target = 2.5f; s.update(); p.start(); runToEnd(p, s);
+      snprintf(m, sizeof m, "manifold 7 bar after AUX2: ERR %s, starts %d (NO_HOSE, 0)", errName(p.error()), p.starts());
+      check(p.error() == PErr::NO_HOSE && p.starts() == 0, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // CUSTOM from 0 bar, hoses off: the compressor runs about a second, then NO_HOSE
+      Settings st; Sensor s; Pump p; fresh(st, p, s);
+      Sensor::simK = 1000; Sensor::simP = 0.0f; st.target = 1.5f; s.update(); p.start(); runToEnd(p, s);
+      snprintf(m, sizeof m, "from 0 bar, hoses off: ERR %s after %.1f s, manifold %.1f bar (NO_HOSE, < 3 s)", errName(p.error()), p.runMs() / 1000.0f, Sensor::simP);
+      check(p.error() == PErr::NO_HOSE && p.runMs() < 6000, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // HOSE CHECK off: no probe, no NO_HOSE (the 0.8.2 behaviour)
+      Settings st; Sensor s; Pump p; fresh(st, p, s); st.hosechk = false;
+      Sensor::simK = 1000; Sensor::simP = 2.3f; st.target = 1.2f; s.update(); p.start(); runToEnd(p, s);
+      snprintf(m, sizeof m, "HOSE CHECK off, manifold 2.3: ERR %s (not NO_HOSE)", errName(p.error()));
+      check(p.error() != PErr::NO_HOSE, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // one tyre (CUSTOM, 1 wheel) from 0 bar: no false NO_HOSE
+      Settings st; Sensor s; Pump p; fresh(st, p, s);
+      Sensor::simK = 4; Sensor::simP = 0.0f; st.target = 1.5f; s.update(); p.start(); runToEnd(p, s);
+      snprintf(m, sizeof m, "1 tyre from 0 bar: %s %s at %.2f bar (no NO_HOSE)", p.state() == PState::DONE ? "DONE" : "ERR", errName(p.error()), p.staticBar());
+      check(p.error() != PErr::NO_HOSE, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // 4 tyres 1.0 -> 2.4 and 2.5 -> 1.2: unchanged, one probe each, no new errors
+      Settings st; Sensor s; Pump p; fresh(st, p, s);
+      Sensor::simP = 1.0f; st.target = 2.4f; s.update(); p.start(); runToEnd(p, s);
+      const bool a = p.state() == PState::DONE; const float pa = p.staticBar(); p.clearResult(); g_ms += 5000;
+      Sensor::simP = 2.5f; st.target = 1.2f; s.update(); p.start(); runToEnd(p, s);
+      snprintf(m, sizeof m, "4 tyres with all checks: 1.0->2.4 %s %.2f, 2.5->1.2 %s %.2f", a ? "DONE" : "ERR", pa, p.state() == PState::DONE ? "DONE" : errName(p.error()), p.staticBar());
+      check(a && p.state() == PState::DONE, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // hose end open while pumping: HOSE_OFF within a few seconds, not ERR LEAK after 60 s
+      Settings st; Sensor s; Pump p; fresh(st, p, s);
+      Sensor::simP = 0.8f; st.target = 2.4f; s.update(); p.start();
+      stepUntil(p, s, [&] { return p.state() == PState::MAIN && p.phaseMs() > 6000; }, 60000);
+      const uint32_t t0 = g_ms; Sensor::simLeak = 0.3f; runToEnd(p, s); Sensor::simLeak = 0;
+      snprintf(m, sizeof m, "hose off while pumping: ERR %s after %.1f s (HOSE_OFF, < 10 s)", errName(p.error()), (g_ms - t0) / 1000.0f);
+      check(p.error() == PErr::HOSE_OFF && g_ms - t0 < 10000, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // a closed chuck comes off one of 4 tyres in MAIN: WHEEL_OFF, learning untouched
+      Settings st; Sensor s; Pump p; fresh(st, p, s);
+      Sensor::simP = 1.0f; st.target = 2.4f; s.update(); p.start(); runToEnd(p, s); p.clearResult(); g_ms += 5000;   // learn
+      const float r0 = st.rate, o0 = st.offset;
+      Sensor::simP = 0.8f; st.target = 2.4f; s.update(); p.start();
+      stepUntil(p, s, [&] { return p.state() == PState::MAIN && p.phaseMs() > 7000; }, 60000);
+      Sensor::simK = 4.0f / 3.0f; runToEnd(p, s); Sensor::simK = 1;
+      snprintf(m, sizeof m, "chuck off in MAIN: ERR %s, rate %.4f -> %.4f, offset %.3f -> %.3f (WHEEL_OFF, unchanged)", errName(p.error()), r0, st.rate, o0, st.offset);
+      check(p.error() == PErr::WHEEL_OFF && st.rate == r0 && st.offset == o0, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // AUX2 switched on in the pause after MAIN: PUMP_ON, learning untouched
+      Settings st; Sensor s; Pump p; fresh(st, p, s);
+      Sensor::simP = 1.0f; st.target = 2.4f; s.update(); p.start(); runToEnd(p, s); p.clearResult(); g_ms += 5000;   // learn
+      const float r0 = st.rate, b0 = st.bias;
+      Sensor::simP = 0.8f; st.target = 2.4f; s.update(); p.start();
+      stepUntil(p, s, [&] { return p.state() == PState::SETTLE && p.starts() > 0; }, 120000);
+      Sensor::simAux = true; runToEnd(p, s); Sensor::simAux = false; s.update();
+      snprintf(m, sizeof m, "AUX2 on in the pause: ERR %s, rate %.4f -> %.4f, bias %.3f -> %.3f (PUMP_ON, unchanged)", errName(p.error()), r0, st.rate, b0, st.bias);
+      check(p.error() == PErr::PUMP_ON && st.rate == r0 && st.bias == b0, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // AUX2 already on before the start: PUMP_ON before the compressor or the valve
+      Settings st; Sensor s; Pump p; fresh(st, p, s);
+      Sensor::simP = 1.0f; st.target = 2.4f; Sensor::simAux = true; s.update(); p.start(); runToEnd(p, s); Sensor::simAux = false;
+      snprintf(m, sizeof m, "AUX2 on before the start: ERR %s, starts %d, vents %d (PUMP_ON, 0, 0)", errName(p.error()), p.starts(), p.vents());
+      check(p.error() == PErr::PUMP_ON && p.starts() == 0, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // deflate learned on 4 tyres, then only 2 on the line: VENT_FAST after the first vent, tauD untouched
+      Settings st; Sensor s; Pump p; fresh(st, p, s);
+      Sensor::simP = 2.6f; st.target = 1.2f; s.update(); p.start(); runToEnd(p, s); p.clearResult(); g_ms += 5000;   // learn tauD
+      const float t0 = st.tauD;
+      Sensor::simK = 2; Sensor::simP = 2.6f; st.target = 1.2f; s.update(); p.start(); runToEnd(p, s); Sensor::simK = 1;
+      snprintf(m, sizeof m, "2 of 4 tyres, deflate: ERR %s, tauD %.1f -> %.1f (VENT_FAST, unchanged)", errName(p.error()), t0, st.tauD);
+      check(p.error() == PErr::VENT_FAST && st.tauD == t0, m); p.clearResult(); g_ms += 5000;
+    }
+    {   // false alarms: 4 tyres, inflate and deflate, sensor noise 0.004 / 0.01 / 0.02 bar, 10 runs each: no check may fire
+      const float NZ[] = {0.004f, 0.01f, 0.02f};
+      for (float nz : NZ) {
+        Settings st; Sensor s; Pump p; fresh(st, p, s); Sensor::simNoise = nz; int bad = 0; String what;
+        for (int k = 0; k < 10; k++) {
+          Sensor::simP = 0.6f + 0.1f * k; st.target = 2.4f; s.update(); p.start(); runToEnd(p, s);
+          if (p.state() == PState::ERROR) { bad++; what += String(errName(p.error())) + " "; }
+          p.clearResult(); g_ms += 5000;
+          Sensor::simP = 2.6f; st.target = 1.0f + 0.05f * k; s.update(); p.start(); runToEnd(p, s);
+          if (p.state() == PState::ERROR) { bad++; what += String(errName(p.error())) + " "; }
+          p.clearResult(); g_ms += 5000;
+        }
+        snprintf(m, sizeof m, "noise %.3f bar, 20 normal runs: %d errors %s", nz, bad, what.c_str());
+        check(bad == 0, m);
+      }
+      Sensor::simNoise = SIM_NOISE;
+    }
+    Sensor::simFlowOff = false; Sensor::simK = 1;
+  }
   printf("==== regressions: %s (%d failed)\n", g_fail ? "FAILED" : "all ok", g_fail);
   return g_fail ? 1 : 0;
 }

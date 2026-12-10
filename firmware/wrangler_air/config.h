@@ -7,7 +7,7 @@
 //   VALVE (deflate valve fitted, schematic C), DEMO (virtual tyres for the desk, never saved, off at every power-up).
 // The USB serial log, LIVE stream and commands are always on.
 #define BENCH_USB 1
-#define FW_VERSION "0.8.2"
+#define FW_VERSION "0.8.3"
 inline bool g_valve = true;     // menu VALVE, saved (Settings::valve)
 inline bool g_demo  = false;    // menu DEMO, RAM only
 inline float g_fakeV = -1;      // USB "fake <bar>": pin voltage the sensor pretends to read (< 0 = off), RAM only
@@ -59,6 +59,38 @@ constexpr float    PCHK_RISE     = 0.50f;
 constexpr int      PCHK_UP       = 6;
 constexpr float    PCHK_HIGH     = 5.0f;
 constexpr int      PCHK_REARM_S  = 30;     // after an alarm: the line must hold still this long before the next one   // or: idle and the line above this for 3 s (hoses off, the ARB fills the closed manifold fast)
+// 0.8.3, owner 10.12: the ARB manifold has quick couplers with shut-off valves, so with the hoses off it still holds air
+// (the last tyre pressure, or the ARB cut-out after AUX2). ~0.2 L instead of ~210 L: everything runs 1000x faster.
+// HOSE CHECK (menu, default on): before any start with air on the line, open the valve PROBE_MS, close it, settle, measure.
+// Tyres on the line lose ~0.005 bar; the manifold alone empties. Fell more than PROBE_DROP: ERR NO_HOSE, compressor never on.
+constexpr float    PROBE_MIN_BAR = 0.15f;   // below this there is nothing to probe (the "no air" screen covers presets)
+constexpr uint32_t PROBE_MS      = 300;
+constexpr float    PROBE_DROP    = 0.20f;
+// HOSE CHECK, start from an empty line (CUSTOM, flat tyre): the closed manifold alone (~0.2 L) fills at ~10 bar/s, a single
+// tyre at ~0.2 bar/s. Between HOSE_T0_MS and HOSE_JUMP_MS after a compressor start (past the flow-offset step) a rise faster
+// than HOSE_RATE is ERR NO_HOSE; so is the line cap (ERR OVER) within HOSE_JUMP_MS of a start from below HOSE_LOW_START.
+constexpr uint32_t HOSE_T0_MS     = 500;
+constexpr uint32_t HOSE_JUMP_MS   = 1500;
+constexpr float    HOSE_RATE      = 1.5f;   // bar/s
+constexpr float    HOSE_LOW_START = 1.5f;   // bar
+// RUN CHECK (menu, default on), checked every 250 ms while the compressor runs and the rise rate is valid:
+//  HOSE_OFF  the line falls (rate below -RUN_FALL) for RUN_HITS checks: air leaves through an open hose end
+//  WHEEL_OFF (MAIN) the rate rose above WHEEL_RATIO x the rate WHEEL_LAG_MS earlier (from WHEEL_REF_MS on), RUN_HITS checks:
+//            the volume shrank, a closed chuck came off a tyre (4 -> 3 wheels = +33 %). The rate only falls as pressure builds.
+//  VENT_FAST after a vent: tau measured below VENT_FAST_K x the learned tauD (and a drop above VENT_FAST_MIN): air left too fast
+constexpr float    RUN_FALL      = 0.010f;  // bar/s
+constexpr int      RUN_HITS      = 8;       // x 250 ms = 2 s
+constexpr float    WHEEL_RATIO   = 1.20f;   // vs the rate WHEEL_LAG_MS ago: 4 -> 3 wheels is +33 %
+constexpr uint32_t WHEEL_LAG_MS  = 5000;    // > RATE_WINDOW_MS: the two slopes share no samples; < 8 s (ring of 32)
+constexpr uint32_t WHEEL_REF_MS  = 4500;    // RATE_VALID_MS + 1.5 s: past the spin-up
+constexpr float    VENT_FAST_K   = 0.80f;
+constexpr float    VENT_FAST_MIN = 0.10f;   // bar
+// PUMP CHECK in a run (0.8.3): during a settle pause both outputs are off, the line only relaxes down (flow offset) or
+// recovers a little after a vent. Rising faster than AUX_RISE for AUX_HITS checks after AUX_AFTER_MS: the compressor runs
+// without us (AUX2, welded relay): ERR PUMP_ON. The pause before the start counts too (AUX2 already on).
+constexpr float    AUX_RISE      = 0.030f;  // bar/s; the ARB on 4 tyres adds ~0.05
+constexpr int      AUX_HITS      = 8;       // x 250 ms = 2 s
+constexpr uint32_t AUX_AFTER_MS  = 2000;
 constexpr uint32_t WDT_MS    = 5000;  // main loop watchdog: longest normal block is ~2 s (ERR OVER sound), so 5 s never fires by itself
 
 // ---------- sensor ----------

@@ -64,9 +64,11 @@ class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}) : View(ctx)
         const val ORANGE = 0xFFFF9F0A.toInt(); const val BLUE = 0xFF0A84FF.toInt(); const val GREEN = 0xFF30D158.toInt()
         const val RED = 0xFFFF453A.toInt(); const val GREY = 0xFF8E8E93.toInt(); const val GREY2 = 0xFF48484A.toInt()
         const val YELLOW = 0xFFD7FF3A.toInt()
-        // PState: IDLE, SETTLE, MEASURE, CAL_PULSE, MAIN, TOPUP, VENT, DONE, ERROR
-        fun phase(s: Int) = when (s) { 1 -> "Settling"; 2 -> "Measuring"; 3 -> "Learning"; 4 -> "Pumping"; 5 -> "Top-up"; 6 -> "Venting"; else -> "" }
-        // PErr: NONE, SENSOR, OVER, LEAK, TIMEOUT, LOW_P, LOW_V, VALVE, PUMP_ON
+        // PState: IDLE, SETTLE, MEASURE, CAL_PULSE, MAIN, TOPUP, VENT, DONE, ERROR, PROBE (0.8.3)
+        fun phase(s: Int) = when (s) { 1 -> "Settling"; 2 -> "Measuring"; 3 -> "Learning"; 4 -> "Pumping"; 5 -> "Top-up"; 6 -> "Venting"; 9 -> "Checking hoses"; else -> "" }
+        // PErr: NONE, SENSOR, OVER, LEAK, TIMEOUT, LOW_P, LOW_V, VALVE, PUMP_ON, NO_HOSE, HOSE_OFF, WHEEL_OFF, VENT_FAST (0.8.3)
+        // red = stop: SENSOR, OVER, VALVE, PUMP_ON; the rest are watch-outs
+        fun errRed(e: Int) = e == 1 || e == 2 || e == 7 || e == 8
         fun error(e: Int) = when (e) {
             1 -> "Sensor fault" to "No valid signal from the pressure sensor"
             2 -> "Over 3.0 bar" to "Stopped: the pressure went over the limit"
@@ -75,7 +77,11 @@ class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}) : View(ctx)
             5 -> "Pump up first" to "Learn deflate needs at least 1.5 bar"
             6 -> "Low voltage" to "AUX1 power sagged below 11.5 V"
             7 -> "Valve stuck open" to "Pressure falls while the valve is shut"
-            8 -> "Pressure rising" to "No signal from us. AUX2 on? Else a relay is stuck"
+            8 -> "Compressor on" to "Runs without the controller. AUX2 on? Else a relay is stuck"
+            9 -> "Connect hoses" to "Air only in the manifold, no wheels on the line. Compressor not started"
+            10 -> "Hose off?" to "Pressure fell while pumping. Check hoses and chucks"
+            11 -> "Wheel off?" to "Line fills faster than at the start. A chuck came off a valve"
+            12 -> "Vent too fast" to "Air leaves faster than learned. Check hoses and chucks"
             else -> "Error" to ""
         }
         fun mmss(ms: Long): String { val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60) }
@@ -88,7 +94,7 @@ class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}) : View(ctx)
         if (s == null) { centered(c, "Looking for WranglerAir", h / 2, 17f, GREY, regular); return }
         val running = s.state in 1..6
         val accent = when {
-            s.state == 8 -> RED
+            s.state == 8 -> if (errRed(s.err)) RED else ORANGE
             s.state == 7 -> if (s.offTarget) ORANGE else GREEN
             s.valve -> BLUE
             running -> ORANGE
@@ -303,10 +309,11 @@ class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}) : View(ctx)
         // the same card with a light red wash (the Jeep stays grey), the title on the name line, the live line pressure on
         // the same baseline and size as the idle number, then one line of explanation and the hint
         val (title, sub) = error(s.err)
-        var y = drawCard(c, s, w, h, 0x4DFF2A1F) + 16 * dp
+        val red = errRed(s.err)   // 0.8.3: red = stop (fault), orange = watch out (hoses, engine), like the DinMeter
+        var y = drawCard(c, s, w, h, if (red) 0x4DFF2A1F else 0x4DFF9F0A) + 16 * dp
         y += 44 * dp + centre(y, 30f, 58f)
         p.letterSpacing = 0.08f
-        heavy { centeredF(c, title.uppercase(), y, 30f, RED) }
+        heavy { centeredF(c, title.uppercase(), y, 30f, if (red) RED else ORANGE) }
         p.letterSpacing = 0f
         val numSize = numSize()
         y += numSize * 0.92f
