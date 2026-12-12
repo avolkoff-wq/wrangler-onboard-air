@@ -2,10 +2,12 @@
 
 ## Сборка и прошивка
 
+Готовые файлы: [последний релиз](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest) ([wrangler_air_full.bin](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/wrangler_air_full.bin), [wrangler_air.bin](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/wrangler_air.bin)). В git их нет: `bin/` только локально, в `.gitignore`.
+
 | Способ | Как |
 |---|---|
-| Первая заливка, без установки | `bin/wrangler_air_full.bin` (загрузчик + разметка + прошивка) с адреса **0x0** через [ESP Web Flasher](https://espressif.github.io/esptool-js/) в Chrome по USB-C. Если порт не появляется: отключить, зажать G0 на Stamp-S3A, подключить USB, отпустить |
-| Обновления | `bin/wrangler_air.bin` (только прошивка): меню UPDATE (Wi-Fi) или esptool по USB-C с адреса 0x10000 |
+| Первая заливка, без установки | `wrangler_air_full.bin` (загрузчик + разметка + прошивка) с адреса **0x0** через [ESP Web Flasher](https://espressif.github.io/esptool-js/) в Chrome по USB-C. Если порт не появляется: отключить, зажать G0 на Stamp-S3A, подключить USB, отпустить |
+| Обновления | `wrangler_air.bin` (только прошивка): меню UPDATE (Wi-Fi) или esptool по USB-C с адреса 0x10000 |
 | Arduino IDE | открыть `wrangler_air/wrangler_air.ino`, плата M5Stack StampS3 (DinMeter), библиотека M5Unified, разметка памяти с двумя OTA-разделами, USB CDC On Boot: Enabled |
 | PlatformIO | `pio run`, прошить: `pio run -t upload` |
 

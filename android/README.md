@@ -1,6 +1,6 @@
 # Wrangler Air: приложение для телефона
 
-Готовый файл: [bin/WranglerAir.apk](bin/WranglerAir.apk). Ставится файлом, без Play Store.
+Готовый файл: [WranglerAir.apk](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/WranglerAir.apk) из [последнего релиза](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest). Ставится файлом, без Play Store.
 
 ## 12.12.2026
 
@@ -15,9 +15,14 @@ git clone https://github.com/avolkoff-wq/wrangler-onboard-air.git ~/Projects/wra
 cd ~/Projects/wrangler-onboard-air/android
 echo "sdk.dir=/opt/homebrew/share/android-commandlinetools" > local.properties
 ./gradlew assembleRelease
-cp app/build/outputs/apk/release/app-release.apk bin/WranglerAir.apk
+mkdir -p bin && cp app/build/outputs/apk/release/app-release.apk bin/WranglerAir.apk
 adb install -r bin/WranglerAir.apk        # телефон по USB, или скопировать файл на телефон
-git add bin/WranglerAir.apk && git commit -m "APK 0.8.3" && git push
+```
+
+APK в git не коммитится (`bin/` в `.gitignore`). Публикация: прикрепить к релизу, см. [AGENTS.md](../AGENTS.md#binary-releases):
+
+```
+gh release upload vX.Y.Z bin/WranglerAir.apk --clobber    # или новый релиз: gh release create
 ```
 
 Требования: JDK 17, Gradle 8.11.1 (wrapper), AGP 8.7.3, Android SDK platform 34.

@@ -1,0 +1,75 @@
+# Rules for AI agents (Claude, Codex, Cursor, Copilot, any other)
+
+This repository is **public**. Everything you commit is readable by anyone, forever,
+even after it is deleted from a later commit. Follow these rules exactly.
+If a rule blocks the task, stop and ask the owner. Do not work around it.
+
+## 1. Never commit build outputs or binaries
+
+- Do **not** `git add` anything under `firmware/bin/` or `android/bin/`, or any
+  `*.bin`, `*.apk`, `*.aab`, `*.elf`, `*.hex`, `*.uf2`, `*.zip`. They are in `.gitignore`.
+- Do **not** use `git add -f` to force them in.
+- Build outputs live only on the local disk. Scripts such as `bench/bench_ota.py`
+  still read `firmware/bin/wrangler_air.bin` locally, so build into that path as before.
+- Ready-made binaries are published only as **GitHub Release assets** (see section 2).
+- New large files that are not code (STL, PDF, video, big PNG/HTML renders over ~1 MB):
+  ask the owner before committing.
+
+## 2. Binary releases
+
+One release per firmware version. Tag = `v<FW_VERSION>` from `firmware/wrangler_air/config.h`.
+The APK version (`versionName` in `android/app/build.gradle.kts`) goes in the title.
+
+Assets always keep these exact names, so the links
+`https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/<name>`
+in the READMEs keep working:
+
+| Asset | What |
+|---|---|
+| `wrangler_air_full.bin` | bootloader + partitions + app, flash at 0x0 |
+| `wrangler_air.bin` | app only, OTA / flash at 0x10000 |
+| `WranglerAir.apk` | Android app, signed with the Mac debug key (build only on the Mac) |
+
+New firmware version (commit and push the source first, then):
+
+```
+gh release create v0.8.4 --target main --title "Firmware 0.8.4 + app 0.9.1" \
+  --notes "what changed" \
+  firmware/bin/wrangler_air_full.bin firmware/bin/wrangler_air.bin android/bin/WranglerAir.apk
+```
+
+Only the APK changed, same firmware: replace the asset in the latest release:
+
+```
+gh release upload v0.8.3 android/bin/WranglerAir.apk --clobber
+```
+
+then edit that release's title and notes to the new app version.
+
+Never delete or re-tag an existing release unless the owner asks.
+
+## 3. Never commit secrets
+
+- No Wi-Fi SSIDs/passwords, API keys, tokens, BLE PINs that are not defaults,
+  keystores (`*.jks`, `*.keystore`, `debug.keystore`), `local.properties`, `.env`, `tools/.ble_args`.
+- Put secrets in a gitignored local file and document only the *name* of the setting.
+- GitHub secret scanning and push protection are on. If a push is rejected for a secret,
+  **do not bypass it**. Remove the secret from the commit and tell the owner.
+  If a secret has already been pushed, tell the owner at once: it must be rotated,
+  deleting it from the code is not enough.
+
+## 4. Git workflow
+
+- Before committing, run `git status` and `git diff --staged` and check that every file is intended.
+  Stage files by name. Do not use `git add -A` / `git add .` blindly.
+- Small, focused commits with a message saying what and why.
+- Never `git push --force`, never rewrite published history (`rebase`, `filter-repo`, `reset` on pushed
+  commits), never delete branches or tags, unless the owner explicitly asks for that exact action.
+- Pull before you start (`git pull --rebase`). The owner also commits from the Mac.
+- If `git user.name` / `user.email` is not set, do not invent one; ask the owner or use the
+  identity your tool provides.
+
+## 5. Docs
+
+- Keep the existing language of each file (most docs are Russian, `docs/decisions.md` is English).
+- When a release changes how to flash or install, update `firmware/README.md` / `android/README.md`.

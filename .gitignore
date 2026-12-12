@@ -6,3 +6,17 @@ node_modules/
 firmware/wrangler_air/*.ino.cpp
 tools/.venv/
 tools/.ble_args
+
+# Build outputs: published as GitHub Release assets, never committed (see AGENTS.md)
+firmware/bin/
+android/bin/
+*.apk
+*.aab
+*.elf
+*.uf2
+
+# Secrets
+.env
+.env.*
+*.jks
+*.keystore

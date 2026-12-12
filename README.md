@@ -20,8 +20,8 @@ hardware/
   relay_board/ своя плата реле -A2: раскладка, схема, порядок пайки
   enclosure/   коробка: раскладка, провода, STL, ручка knob24
   mounts/      крепления (DinMeter на передней стойке)
-firmware/      прошивка DinMeter, готовый bin, настольный тест
-android/       приложение для телефона, готовый APK
+firmware/      прошивка DinMeter, настольный тест (готовый bin: в Releases)
+android/       приложение для телефона (готовый APK: в Releases)
 ui/            макеты экранов, заставка, силуэт Jeep, видео-демо
 bench/         стенд: приложение в Chrome, скрипты по USB и BLE, логи
 archive/       старые варианты, только для истории
@@ -34,8 +34,8 @@ archive/       старые варианты, только для истории
 | [hardware/relay_board/](hardware/relay_board) | [README.md](hardware/relay_board/README.md), [relay_board_layout.png](hardware/relay_board/relay_board_layout.png) |
 | [hardware/enclosure/](hardware/enclosure) | [box_cust_def.png](hardware/enclosure/box_cust_def.png) (печатная 60 × 100 × 36, будет перерисована под покупную 100 × 68 × 50) |
 | [hardware/mounts/apillar/](hardware/mounts/apillar) | [apillar_wedge.stl](hardware/mounts/apillar/apillar_wedge.stl) |
-| [firmware/](firmware) | [README.md](firmware/README.md), [bin/wrangler_air.bin](firmware/bin/wrangler_air.bin) |
-| [android/](android) | [bin/WranglerAir.apk](android/bin/WranglerAir.apk) |
+| [firmware/](firmware) | [README.md](firmware/README.md), [wrangler_air.bin](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/wrangler_air.bin) (последний релиз) |
+| [android/](android) | [WranglerAir.apk](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/WranglerAir.apk) (последний релиз) |
 | [ui/](ui) | [screens/storyboard.html](ui/screens/storyboard.html), [screens/menu.png](ui/screens/menu.png) |
 | [bench/](bench) | [bench_app.html](bench/bench_app.html), [logs/](bench/logs) |
 | [archive/](archive) | только для истории; скрипты оттуда не запускаются, они ссылаются на старые пути |
