@@ -9,8 +9,8 @@ android {
         applicationId = "air.wrangler"
         minSdk = 31
         targetSdk = 34
-        versionCode = 10
-        versionName = "0.9.0"
+        versionCode = 11
+        versionName = "0.9.1"
     }
     buildTypes {
         // installed as a file, not from a store: the debug key signs it
