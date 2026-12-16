@@ -1,6 +1,7 @@
 """Stock ARB CKMTA12 wiring (IJKP-24 kit) as an electrical schematic: what stays, where our VT goes in, what is cut.
 Source: ARB CKMTA12 installation guide (looms 180414 / 180415, two relay blocks, 2 x 40 A maxi), IJKP-24 instructions,
-owner's photos 16.12.2026 (pressure switch 2P: PUR + BLK). python3 arb_stock_svg.py -> arb_stock_wiring.svg / .png"""
+owner's photos 16.12.2026. ARB: "Plug the sealed connector to the compressor connector"; relays inside the compressor,
+pressure switch on its manifold (PUR in, YEL out to the relays). The sealed 2P (PUR + BLK) is the compressor control input. python3 arb_stock_svg.py -> arb_stock_wiring.svg / .png"""
 import cairosvg
 W, H = 1500, 900
 o = []
@@ -24,69 +25,65 @@ def coil(x, y, name):   # vertical box x-14..x+14, y..y+40
     rect(x - 16, y, 32, 40); ln(x - 16, y + 40, x + 16, y); tx(x - 24, y + 26, name, 14, 'end')
 def contact_no(x, y, name):  # horizontal NO contact x..x+70
     ln(x, y, x + 20, y); ln(x + 20, y, x + 50, y - 16); ln(x + 50, y, x + 70, y); tx(x + 35, y + 24, name, 14, 'middle')
-RED, PUR, YEL, GRN, BW, GRAY, CUT = '#d32f2f', '#7b3fbf', '#e0a800', '#2e7d32', '#1e88e5', '#9e9e9e', '#d32f2f'
+RED, PUR, YEL, GRN, GRAY, CUT = '#d32f2f', '#7b3fbf', '#e0a800', '#2e7d32', '#9e9e9e', '#d32f2f'
 o.append(f'<rect width="{W}" height="{H}" fill="white"/>')
-tx(30, 40, 'Штатная проводка ARB CKMTA12 (комплект IJKP-24) и наш вход', 22, b=True)
-tx(30, 64, 'Чёрное и цветное сплошное: ставим. Серый пунктир: не ставим. Красный ✕: резать. Фиолетовый жирный: наш VT.', 15, c='#444')
-# ---------- power: battery + two fuses, two relay blocks, two motors ----------
-bx, by = 90, 170
+tx(30, 40, 'ARB CKMTA12 (комплект IJKP-24): штатная проводка и наш вход', 22, b=True)
+tx(30, 64, 'Сплошное: ставим. Серый пунктир: выбрасываем. Красный ✕: рез. Фиолетовый жирный: наш VT. Пунктирная рамка: внутри компрессора, не трогаем.', 15, c='#444')
+# compressor boundary
+rect(560, 90, 900, 560, '#555', d='10 6', sw=1.5); tx(580, 116, 'Компрессор ARB CKMTA12 (реле и реле давления внутри, под крышкой)', 15, b=True, c='#333')
+# ---------- power loom: battery, fuses -> relays -> motors ----------
+bx, by = 90, 200
 ln(bx, by - 30, bx, by - 12); ln(bx - 22, by - 12, bx + 22, by - 12, w=3); ln(bx - 12, by - 4, bx + 12, by - 4, w=5); ln(bx, by - 4, bx, by + 30)
 tx(bx - 32, by - 8, 'G1', 16, 'end', b=True); tx(bx + 30, by - 20, '+', 18); tx(bx + 24, by + 24, 'АКБ 12 В', 14); gnd(bx, by + 30)
 ln(bx, by - 30, 200, by - 30, RED, 4); dot(200, by - 30, RED)
-for i, yy in enumerate((140, 330)):
+tx(250, 112, 'Силовой жгут 180414: ставим целиком', 14, b=True)
+for i, yy in enumerate((170, 330)):
     pl([(200, by - 30), (200, yy), (240, yy)], RED, 4)
     fuse(240, yy, f'F{i+1} 40 A maxi')
-    ln(300, yy, 420, yy, RED, 4); tx(330, yy - 8, 'RED 10 AWG', 13, c=RED)
-    contact_no(420, yy, f'K{i+1} 30-87')
-    ln(490, yy, 640, yy, RED, 3, '10 5'); tx(520, yy - 8, 'RED-WHT', 13, c=RED)
-    motor(680, yy, f'M{i+1}')
-    ln(680, yy + 26, 680, yy + 60, '#111', 3); tx(688, yy + 50, 'BLK-WHT 8 AWG', 13); gnd(680, yy + 60)
-tx(760, 240, 'масса моторов: шпилька у крыла', 13, c='#444'); tx(760, 258, '(IJKP-24: до АКБ не дотянется)', 13, c='#444')
-# relay coils K1, K2 (85 top, 86 bottom to ground)
-for i, cx in enumerate((900, 1000)):
-    coil(cx, 520, f'K{i+1}'); tx(cx + 20, 515, '85', 12); tx(cx + 20, 572, '86', 12)
-    ln(cx, 560, cx, 600, '#111', 2); gnd(cx, 600)
-    ln(cx, 520, cx, 480, '#111', 2)
-ln(900, 480, 1000, 480, '#111', 2); dot(900, 480); dot(1000, 480)
-for x in (455,):
-    pass
-# mechanical link coil -> contacts
-tx(1040, 500, 'K1, K2: реле в силовом жгуте ARB, по одному на мотор;', 13, c='#444'); tx(1040, 518, 'катушка K1 включает контакт K1 30-87, K2 то же', 13, c='#444')
-# ---------- control: our VT -> PUR -> pressure switch -> coils ----------
-px, py = 620, 480   # pressure switch NC, horizontal at y=py
+    ln(300, yy, 700, yy, RED, 4); tx(330, yy - 8, 'RED 10 AWG', 13, c=RED)
+    contact_no(700, yy, f'K{i+1} 30-87')
+    ln(770, yy, 900, yy, RED, 3, '10 5'); tx(790, yy - 8, 'RED-WHT', 13, c=RED)
+    motor(940, yy, f'M{i+1}')
+    ln(940, yy + 26, 940, yy + 56, '#111', 3)
+pl([(940, 226), (1120, 226)], '#111', 3); pl([(940, 386), (1120, 386), (1120, 226)], '#111', 3)
+ln(1120, 226, 1400, 226, '#111', 3); tx(1150, 216, 'BLK-WHT 8 AWG', 13); gnd(1400, 226)
+tx(1130, 258, 'масса моторов: шпилька у крыла', 13, c='#444')
+# relays coils K1, K2 inside, pressure switch S1 inside
+for i, cx in enumerate((1150, 1260)):
+    coil(cx, 470, f'K{i+1}'); tx(cx + 20, 466, '85', 12); tx(cx + 20, 522, '86', 12)
+    ln(cx, 470, cx, 440, '#111', 2); ln(cx, 510, cx, 560, '#111', 2)
+ln(1150, 440, 1260, 440, '#111', 2); dot(1150, 440)
+ln(1150, 560, 1260, 560, '#111', 2); dot(1150, 560)
+px, py = 860, 440
 ln(px, py, px + 20, py); ln(px + 20, py, px + 54, py - 4); ln(px + 54, py - 10, px + 54, py + 2); ln(px + 54, py, px + 74, py)
 rect(px + 14, py - 50, 46, 26, sw=1.5); tx(px + 37, py - 32, 'P', 15, 'middle', b=True); ln(px + 37, py - 24, px + 37, py - 6, '#111', 1, '3 3')
-tx(px + 37, py + 30, 'S1 реле давления', 14, 'middle'); tx(px + 37, py + 48, 'размык. 150 psi, замык. 135', 13, 'middle', c='#444')
-tx(px + 37, py + 66, 'чёрный разъём 2P', 13, 'middle', c='#444')
-ln(px + 74, py, 900, py, '#111', 2); tx(px + 110, py - 8, 'BLK (по фото; у ARB YEL) → 85', 13)
-# our VT
-ln(250, py, px, py, PUR, 5); tx(420, py - 10, 'PUR, голая клемма', 14, c=PUR, b=True)
-rect(40, py - 60, 200, 120, c=PUR, sw=2.5); tx(140, py - 34, 'Наш VT', 17, 'middle', c=PUR, b=True)
+tx(px + 37, py + 28, 'S1 реле давления', 14, 'middle'); tx(px + 37, py + 46, 'размык. 150 psi, замык. 135', 13, 'middle', c='#444')
+tx(px + 37, py + 64, 'на коллекторе компрессора', 13, 'middle', c='#444')
+ln(px + 74, py, 1150, py, YEL, 2.5); tx(px + 110, py - 8, 'YEL', 13, c=YEL, b=True)
+# compressor control plug X1 (sealed 2P) at the boundary x=560
+rect(540, 420, 40, 170, '#111', '#eee', sw=2); tx(560, 412, 'X1', 15, 'middle', b=True)
+tx(530, 612, 'чёрный 2P', 13, 'end'); tx(530, 628, 'герметичный', 13, 'end')
+ln(580, py, px, py, PUR, 3); tx(640, py - 8, 'PUR', 13, c=PUR, b=True)
+pl([(580, 560), (1150, 560)], '#111', 2); tx(640, 552, 'BLK (минус катушек)', 13)
+# our side
+ln(250, py, 540, py, PUR, 5); tx(330, py - 10, 'PUR: наш сигнал', 14, c=PUR, b=True)
+rect(30, py - 60, 220, 120, c=PUR, sw=2.5); tx(140, py - 34, 'Наш VT (+12 В)', 17, 'middle', c=PUR, b=True)
 tx(140, py - 10, 'K2 плата -A2 → -V1', 14, 'middle'); tx(140, py + 12, 'AUX2 → -V2', 14, 'middle'); tx(140, py + 34, 'катоды вместе', 13, 'middle', c='#444')
-ln(240, py, 250, py, PUR, 5); dot(250, py, PUR)
-# ---------- not installed: switch loom, 4P, lockers ----------
-sy = 700
-rect(30, sy - 40, 560, 180, GRAY, d='8 6', sw=1.5); tx(46, sy - 16, 'Жгут кнопок SWITCH 180415: не ставим, целиком в запас', 14, c='#666', b=True)
-tx(46, sy + 12, 'RED-YEL ← ACC (8 A), через диод → кнопка компрессора', 13, c='#666')
-tx(46, sy + 32, 'BLU-WHT ← подсветка панели, через диод', 13, c='#666')
-tx(46, sy + 52, 'кнопка компрессора → PUR → белый 4P → (к S1)', 13, c='#666')
-tx(46, sy + 72, 'кнопки блокировок → YEL, GRN → белый 4P → соленоиды', 13, c='#666')
-tx(46, sy + 98, 'белый 4P из пакета: не собираем', 13, c='#666')
-pl([(420, sy - 40), (420, py + 4)], GRAY, 2, '8 6'); tx(428, 600, 'было: кнопка → PUR', 13, c='#666')
-# locker branch with cut
-lx = 700
-rect(1040, sy - 10, 380, 90, GRAY, d='8 6', sw=1.5); tx(1056, sy + 14, 'Y1, Y2 соленоиды Air Locker (белые 1P)', 14, c='#666', b=True)
-tx(1056, sy + 38, 'у Rubicon блокировки электрические', 13, c='#666'); tx(1056, sy + 58, 'не нужны', 13, c='#666')
-ln(590, sy + 20, 1040, sy + 20, YEL, 3); ln(590, sy + 44, 1040, sy + 44, GRN, 3)
-tx(640, sy + 14, 'YEL', 13, c=YEL, b=True); tx(640, sy + 64, 'GRN (+ BLK массы соленоидов)', 13, c=GRN, b=True)
-for cx in (960,):
-    ln(cx - 14, sy + 6, cx + 14, sy + 58, CUT, 4); ln(cx + 14, sy + 6, cx - 14, sy + 58, CUT, 4)
-tx(960, sy + 96, 'РЕЗ: ветку к соленоидам', 14, 'middle', c=CUT, b=True); tx(960, sy + 114, '3-5 см от развилки, каждый провод', 13, 'middle', c=CUT)
-tx(960, sy + 130, 'в клеевую термоусадку', 13, 'middle', c=CUT)
-# note
-tx(1040, 600, 'До реза прозвонить (< 1 Ом):', 14, b=True)
-tx(1040, 620, '1) голый PUR ↔ PUR в разъёме S1', 13); tx(1040, 638, '2) BLK из разъёма S1 ↔ катушка K1/K2 85', 13)
-tx(1040, 656, '3) BLK из S1 не уходит в ветку соленоидов', 13)
+ln(250, 560, 540, 560, '#111', 3); tx(330, 552, 'BLK: масса', 14, b=True)
+ln(250, 560, 250, 590); gnd(250, 590); tx(270, 612, 'шпилька массы / кузов', 13, c='#444')
+# cut point on the control pigtail
+for cx in (470,):
+    ln(cx - 12, 400, cx + 12, 600, '#fff', 0)
+tx(330, 670, '✕ рез жгута 180415: оставить хвост 15-20 см у X1 (PUR + BLK)', 14, 'middle', c=CUT, b=True)
+ln(458, 470, 482, 530, CUT, 4); ln(482, 470, 458, 530, CUT, 4)
+# thrown away
+rect(30, 690, 1430, 180, GRAY, d='8 6', sw=1.5)
+tx(46, 716, 'Выбрасываем (жгут кнопок 180415 целиком, кроме хвоста у X1):', 15, c='#555', b=True)
+tx(46, 744, 'кнопки ARB (компрессор, блокировки), RED-YEL ← ACC с диодом, BLU-WHT подсветка с диодом', 14, c='#555')
+tx(46, 768, 'белые 4P (оба куска жгута и корпус из пакета), голые клеммы YEL и PUR', 14, c='#555')
+tx(46, 792, 'ветка YEL/GRN + BLK на соленоиды Air Locker (2 × белый 1P): у Rubicon блокировки электрические', 14, c='#555')
+tx(46, 828, 'Проверка до реза: сопротивление PUR ↔ BLK на ответной части X1 на компрессоре ≈ 40-45 Ом (две катушки параллельно, S1 замкнут).', 14, b=True)
+tx(46, 850, 'Обрыв = S1 разомкнут (в ресивере > 135 psi) или X1 не тот разъём.', 14)
 svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">' + ''.join(o) + '</svg>'
 open('arb_stock_wiring.svg', 'w').write(svg)
 cairosvg.svg2png(bytestring=svg.encode(), write_to='arb_stock_wiring.png', output_width=W)
