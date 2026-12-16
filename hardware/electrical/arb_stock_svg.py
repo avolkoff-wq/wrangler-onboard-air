@@ -1,7 +1,10 @@
 """Stock ARB CKMTA12 wiring (IJKP-24 kit) as an electrical schematic: what stays, where our VT goes in, what is cut.
 Source: ARB CKMTA12 installation guide (looms 180414 / 180415, two relay blocks, 2 x 40 A maxi), IJKP-24 instructions,
 owner's photos 16.12.2026. ARB: "Plug the sealed connector to the compressor connector"; relays inside the compressor,
-pressure switch on its manifold (PUR in, YEL out to the relays). The sealed 2P (PUR + BLK) is the compressor control input. python3 arb_stock_svg.py -> arb_stock_wiring.svg / .png"""
+pressure switch on its manifold (PUR in, YEL out to the relays). The compressor plug X1 has 3 pins (PUR, RED, BLK); the pigtail carries PUR + BLK.
+IJKP-24 step 3-A: only PUR goes to the AUX switch. 16.12.2026: BLK of X1 = ground out of the compressor (coil minus runs in the thin BLK of loom
+180414), used as the deflate valve ground; RED = +12 V of the motors (owners' measurements, not in the ARB guide), blanked. To be confirmed with a
+meter before wiring. python3 arb_stock_svg.py -> arb_stock_wiring.svg / .png"""
 import cairosvg
 W, H = 1500, 900
 o = []
@@ -53,7 +56,8 @@ for i, cx in enumerate((1150, 1260)):
     coil(cx, 470, f'K{i+1}'); tx(cx + 20, 466, '85', 12); tx(cx + 20, 522, '86', 12)
     ln(cx, 470, cx, 440, '#111', 2); ln(cx, 510, cx, 560, '#111', 2)
 ln(1150, 440, 1260, 440, '#111', 2); dot(1150, 440)
-ln(1150, 560, 1260, 560, '#111', 2); dot(1150, 560)
+ln(1150, 560, 1260, 560, '#111', 2); dot(1150, 560); dot(1260, 560)
+ln(1260, 560, 1400, 560, '#111', 2); gnd(1400, 560); tx(1440, 622, 'BLK тонкий (жгут 180414) → шпилька у крыла', 13, 'end', c='#444')
 px, py = 860, 440
 ln(px, py, px + 20, py); ln(px + 20, py, px + 54, py - 4); ln(px + 54, py - 10, px + 54, py + 2); ln(px + 54, py, px + 74, py)
 rect(px + 14, py - 50, 46, 26, sw=1.5); tx(px + 37, py - 32, 'P', 15, 'middle', b=True); ln(px + 37, py - 24, px + 37, py - 6, '#111', 1, '3 3')
@@ -62,15 +66,16 @@ tx(px + 37, py + 64, 'на коллекторе компрессора', 13, 'mi
 ln(px + 74, py, 1150, py, YEL, 2.5); tx(px + 110, py - 8, 'YEL', 13, c=YEL, b=True)
 # compressor control plug X1 (sealed 2P) at the boundary x=560
 rect(540, 420, 40, 170, '#111', '#eee', sw=2); tx(560, 412, 'X1', 15, 'middle', b=True)
-tx(530, 612, 'чёрный 2P', 13, 'end'); tx(530, 628, 'герметичный', 13, 'end')
+tx(530, 612, 'разъём 3 гнезда,', 13, 'end'); tx(530, 628, 'в хвосте PUR + BLK', 13, 'end')
 ln(580, py, px, py, PUR, 3); tx(640, py - 8, 'PUR', 13, c=PUR, b=True)
-pl([(580, 560), (1150, 560)], '#111', 2); tx(640, 552, 'BLK (минус катушек)', 13)
+pl([(580, 560), (1150, 560)], '#111', 2); tx(640, 552, 'BLK (масса из компрессора)', 13)
+ln(580, 500, 700, 500, RED, 2, '8 5'); tx(590, 492, 'RED: +12 В, заглушить', 13, c=RED)
 # our side
 ln(250, py, 540, py, PUR, 5); tx(330, py - 10, 'PUR: наш сигнал', 14, c=PUR, b=True)
 rect(30, py - 60, 220, 120, c=PUR, sw=2.5); tx(140, py - 34, 'Наш VT (+12 В)', 17, 'middle', c=PUR, b=True)
 tx(140, py - 10, 'K2 плата -A2 → -V1', 14, 'middle'); tx(140, py + 12, 'AUX2 → -V2', 14, 'middle'); tx(140, py + 34, 'катоды вместе', 13, 'middle', c='#444')
-ln(250, 560, 540, 560, '#111', 3); tx(330, 552, 'BLK: масса', 14, b=True)
-ln(250, 560, 250, 590); gnd(250, 590); tx(270, 612, 'шпилька массы / кузов', 13, c='#444')
+ln(250, 560, 540, 560, '#111', 3); tx(290, 552, 'BLK: масса клапана', 14, b=True)
+rect(30, 530, 220, 60, sw=2); tx(140, 555, 'Y1 клапан спуска', 15, 'middle', b=True); tx(140, 576, '+12 В: OG от -X8:2', 13, 'middle', c='#444')
 # cut point on the control pigtail
 for cx in (470,):
     ln(cx - 12, 400, cx + 12, 600, '#fff', 0)
@@ -82,8 +87,8 @@ tx(46, 716, 'Выбрасываем (жгут кнопок 180415 целиком
 tx(46, 744, 'кнопки ARB (компрессор, блокировки), RED-YEL ← ACC с диодом, BLU-WHT подсветка с диодом', 14, c='#555')
 tx(46, 768, 'белые 4P (оба куска жгута и корпус из пакета), голые клеммы YEL и PUR', 14, c='#555')
 tx(46, 792, 'ветка YEL/GRN + BLK на соленоиды Air Locker (2 × белый 1P): у Rubicon блокировки электрические', 14, c='#555')
-tx(46, 828, 'Проверка до реза: сопротивление PUR ↔ BLK на ответной части X1 на компрессоре ≈ 40-45 Ом (две катушки параллельно, S1 замкнут).', 14, b=True)
-tx(46, 850, 'Обрыв = S1 разомкнут (в ресивере > 135 psi) или X1 не тот разъём.', 14)
+tx(46, 828, 'Замеры до подключения (силовой жгут подключён): BLK X1 ↔ минус АКБ ≈ 0 Ом; RED ↔ BLK ≈ 12,6 В; без силового: PUR ↔ BLK ≈ 40-45 Ом.', 14, b=True)
+tx(46, 850, 'Роль BLK и RED: по замерам владельцев и ответу ARB по телефону (форумы), в инструкции ARB не описано. Если BLK не звонится на минус: BLK на шпильку, как раньше.', 14)
 svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">' + ''.join(o) + '</svg>'
 open('arb_stock_wiring.svg', 'w').write(svg)
 cairosvg.svg2png(bytestring=svg.encode(), write_to='arb_stock_wiring.png', output_width=W)
