@@ -11,7 +11,7 @@
 | Arduino IDE | открыть `wrangler_air/wrangler_air.ino`, плата M5Stack StampS3 (DinMeter), библиотека M5Unified, разметка памяти с двумя OTA-разделами, USB CDC On Boot: Enabled |
 | PlatformIO | `pio run`, прошить: `pio run -t upload` |
 
-**Одна прошивка (с 0.5.0)** под схему C (`power_schematic_def.png`): датчик 0-3,3 V прямо на G13, Unit 2Relay на PORT.B (G2 компрессор, G1 клапан), модуль 0-25 V на G15. То, что раньше было отдельными сборками, теперь в меню:
+**Одна прошивка (с 0.5.0)** под схему C (`hardware/electrical/power_schematic_m5_modules.png`): датчик 0-3,3 V прямо на G13, Unit 2Relay на PORT.B (G2 компрессор, G1 клапан), модуль 0-25 V на G15. То, что раньше было отдельными сборками, теперь в меню:
 
 | Пункт меню | Что делает | Сохраняется |
 |---|---|---|
