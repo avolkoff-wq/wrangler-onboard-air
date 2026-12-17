@@ -30,7 +30,7 @@ archive/       старые варианты, только для истории
 | Папка | Главный файл |
 |---|---|
 | [docs/](docs) | [decisions.md](docs/decisions.md), [bom.md](docs/bom.md), [pinout.md](docs/pinout.md), [bench_test.md](docs/bench_test.md) |
-| [hardware/electrical/](hardware/electrical) | [power_schematic_def.png](hardware/electrical/power_schematic_def.png), [connectors_pinout.png](hardware/electrical/connectors_pinout.png) |
+| [hardware/electrical/](hardware/electrical) | [power_schematic_m5_modules.png](hardware/electrical/power_schematic_m5_modules.png) (как собрано, на модулях M5), [power_schematic_def.png](hardware/electrical/power_schematic_def.png) (вариант с платой реле), [connectors_pinout.png](hardware/electrical/connectors_pinout.png) |
 | [hardware/relay_board/](hardware/relay_board) | [README.md](hardware/relay_board/README.md), [relay_board_layout.png](hardware/relay_board/relay_board_layout.png) |
 | [hardware/enclosure/](hardware/enclosure) | [box_cust_def.png](hardware/enclosure/box_cust_def.png) (печатная 60 × 100 × 36, будет перерисована под покупную 100 × 68 × 50) |
 | [hardware/mounts/apillar/](hardware/mounts/apillar) | [apillar_wedge.stl](hardware/mounts/apillar/apillar_wedge.stl) |

@@ -330,3 +330,11 @@ DinMeter остаётся в коробке -A0 (перенос в ручку п
 - Drawing: hardware/electrical/arb_stock_wiring.png. Not updated yet: power_schematic / connectors_pinout still show the valve ground on a stud at the manifold; to change after the measurement.
 - Air side: ARB 171503 bought from BR Motors (CH, order 183, CHF 93.87) after the Quadratec drop-ship item (order QSP500330, 16104-9006) gave no tracking for a week; cancellation requested by email and chat, vendor answer within 1-4 business days, refund to PayPal. Port use unchanged: 1/4 NPT in from the braided hose, 1/4 NPT out to the IJKP tee and the 3/8" OD tubing, 2 x 1/8 BSPP for the sensor and the 1/8 x 3/8 nipple with the valve. IJKP-24 tubing is 3/8" OD (IJKP-34 conversion kit lists "Pipe Thread to 3/8 Tube" fittings for it).
 - PTFE tape: on both JIC4 nipples' NPT ends, the tee into the manifold, the valve on the nipple; none on the JIC flare nuts, the bonded-washer joints or the push-in tubes.
+
+## 2026-12-18 Built on M5 modules, relay board -A2 shelved
+
+Owner's decision, already assembled: the box runs on the stock M5 modules (Unit 2Relay -K1 and the 0-25 V module -A3), not on the relay board -A2.
+- As-built schematic: `hardware/electrical/power_schematic_m5_modules.png`, generator `power_svg_m5_modules.py` (schematic C rev 03.12.2026 restored from commit eddf7c7, rev 18.12.2026).
+- Only change against rev 03.12: valve -Y1 ground goes to the BLK wire of the ARB plug X1 (fallback: ground stud). Still to be confirmed by the owner's multimeter check from the 2026-12-16 entry.
+- Diodes: -V1 sits outside the box in the VT wire next to -X3, -V2 in the AUX2 wire, -V3 across the valve coil (stripe to OG).
+- `power_schematic_def.png` and `hardware/relay_board/` stay as the alternative variant. `docs/wiring_dinmeter.md`, `docs/bom.md` and `connectors_pinout.png` still describe the relay board and need a pass.
