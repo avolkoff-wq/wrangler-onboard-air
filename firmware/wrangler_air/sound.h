@@ -48,6 +48,9 @@ inline uint32_t workEveryMs(bool valve, float f) {
   return valve ? (uint32_t)(1000 - 750 * f) : (uint32_t)(300 - 230 * f);
 }
 inline void work(bool valve) { mark(valve ? 13 : 12); if (valve) repeat({1000, 60, 0}, 1); else repeat({2800, 15, 0}, 1); }
+// PURGE (0.8.4, owner): a fast low rattle while the knob holds the valve open. Not sent to the phone (no id): the app
+// has no tone for it and a mark every 55 ms would flood the STATE packet counter.
+inline void purge()          { repeat({900, 22, 0}, 1); }
 // refused (0.7.5, owner): a start pressed while CONNECT SYSTEM is shown, or with nothing to do: two short low beeps,
 // clearly not the single high "accepted" click. Errors stay three low beeps.
 inline void refuse()         { mark(11); repeat({LOW_HZ, 110, 90}, 2); }

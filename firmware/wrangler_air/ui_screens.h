@@ -249,9 +249,37 @@ void drawError() {
   push();
 }
 
+// PURGE (0.8.4, owner): the position after CUSTOM. Live line pressure in the big digits; blue while the knob holds the
+// valve open, with the seconds left of the PURGE_MAX_MS cap.
+void drawPurge() {
+  const bool open = purgeOpen && pump.valveOpen();
+  dlClear(open ? rgb(0, 40, 90) : TFT_BLACK);
+  const String val = sensor.fault() ? String("--") : String(fmt(max(0.0f, sensor.bar(settings.calA, settings.calB))));
+  const uint16_t vc = open ? TFT_SKYBLUE : TFT_GREENYELLOW, rule = open ? TFT_SKYBLUE : rgb(55, 55, 55);
+  const String left = String((pump.pulseLeft() + 999) / 1000) + "s";
+  if (!portrait()) {
+    textAt("PURGE", 10, 16, F_MID, TFT_WHITE, top_left);
+    textAt("line air out", 10, 46, F_TEXT, C_LGREY, top_left);
+    bigValue(val, false, W() - 8, 2, vc, 1);
+    textAt(unitName(), W() - 8, 56, F_TEXT, C_LGREY, top_right);
+    dlFillRect(10, 94, W() - 20, 2, rule);
+    textAt(open ? String("VALVE OPEN  ") + left : purgeSpent ? String("RELEASE THE KNOB") : String("VALVE CLOSED"), W() / 2, 99, F_TEXT, open ? TFT_SKYBLUE : C_LGREY, top_center);
+  } else {
+    textAt("PURGE", W() / 2, 36, F_MID, TFT_WHITE, top_center);
+    textAt("line air out", W() / 2, 66, F_TEXT, C_LGREY, top_center);
+    bigValue(val, false, W() / 2, 100, vc, 0);
+    textAt(unitName(), W() / 2, 150, F_TEXT, C_LGREY, top_center);
+    dlFillRect(10, 169, W() - 20, 2, rule);
+    textAt(open ? "VALVE OPEN" : purgeSpent ? "RELEASE" : "VALVE", W() / 2, 173, F_TEXT, open ? TFT_SKYBLUE : C_LGREY, top_center);
+    textAt(open ? left : purgeSpent ? String("THE KNOB") : String("CLOSED"), W() / 2, 190, F_TEXT, open ? TFT_SKYBLUE : C_LGREY, top_center);
+  }
+  drawHint(open ? "release: close valve" : "hold: open valve  turn: mode", open ? TFT_WHITE : 0);
+  push();
+}
+
 void drawMain() {
   const PState st = pump.state();
-  if (st == PState::IDLE) { drawIdle(false); return; }
+  if (st == PState::IDLE) { if (purgeSel) drawPurge(); else drawIdle(false); return; }
   if (st == PState::ERROR) { drawError(); return; }
   const bool test = pump.testMode() != Mode::NONE;
   if (test && st == PState::DONE) { drawLearnResult(); return; }

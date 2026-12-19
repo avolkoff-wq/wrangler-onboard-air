@@ -7,7 +7,7 @@
 //   VALVE (deflate valve fitted, schematic C), DEMO (virtual tyres for the desk, never saved, off at every power-up).
 // The USB serial log, LIVE stream and commands are always on.
 #define BENCH_USB 1
-#define FW_VERSION "0.8.3"
+#define FW_VERSION "0.8.4"
 inline bool g_valve = true;     // menu VALVE, saved (Settings::valve)
 inline bool g_demo  = false;    // menu DEMO, RAM only
 inline float g_fakeV = -1;      // USB "fake <bar>": pin voltage the sensor pretends to read (< 0 = off), RAM only
@@ -162,6 +162,10 @@ constexpr uint32_t CAL_PULSE_MS  = 15000;  // first-ever run: calibration pulse
 constexpr float    FILTER_SERVICE_H = 10.0f; // compressor hours between filter services: then idle shows CLEAN FILTERS
 constexpr uint32_t OUTPUT_PULSE_MS = 1000;  // USB "pulse k1 / pulse valve": one pulse on K1 or K4, then off
 constexpr uint32_t IO_HOLD_MS      = 30000; // menu IO TEST / USB "k1 on", "valve on": an output stays on at most this long
+// PURGE (0.8.4, owner): one more position on the main screen, after CUSTOM. The valve is open while the knob is held.
+constexpr uint32_t PURGE_MAX_MS      = 60000; // one hold opens the valve at most this long, then the knob must be released
+constexpr uint32_t PURGE_DEBOUNCE_MS = 80;    // the knob must be down this long before the valve opens
+constexpr uint32_t PURGE_RATTLE_MS   = 55;    // "trrrr" while the valve is open: one short low tick this often
 constexpr uint32_t LEARN_DEF_MS  = 20000;  // menu LEARN DEFLATE: valve open exactly this long
 constexpr float    LEARN_DEF_MIN_BAR = 1.5f; // LEARN DEFLATE needs at least this static pressure
 constexpr float    LEARN_MIN_BAR = 0.15f;   // LEARN needs air in the system

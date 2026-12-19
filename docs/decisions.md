@@ -338,3 +338,12 @@ Owner's decision, already assembled: the box runs on the stock M5 modules (Unit 
 - Only change against rev 03.12: valve -Y1 ground goes to the BLK wire of the ARB plug X1 (fallback: ground stud). Still to be confirmed by the owner's multimeter check from the 2026-12-16 entry.
 - Diodes: -V1 sits outside the box in the VT wire next to -X3, -V2 in the AUX2 wire, -V3 across the valve coil (stripe to OG).
 - `power_schematic_def.png` and `hardware/relay_board/` stay as the alternative variant. `docs/wiring_dinmeter.md`, `docs/bom.md` and `connectors_pinout.png` still describe the relay board and need a pass.
+
+## 2026-12-19 Firmware 0.8.4: PURGE position after CUSTOM
+
+Owner's request. With the valve fitted the main screen has one more position after CUSTOM: PURGE. While the knob is held down the deflate valve is open, on release it closes; a fast low rattle plays while it is open.
+- Not a preset: nothing in NVS, the BLE STATE packet is unchanged and the phone keeps showing the last preset. No app change, APK stays 0.9.1.
+- Only the knob's own pin opens the valve, a phone or USB press does nothing on this position. No start and no menu from it (the hold is taken by the valve).
+- Implemented as an OUTPUT TEST valve pulse capped at 60 s per hold (`PURGE_MAX_MS`), so the existing interlocks apply: compressor forced off, refused during a run, closed by a sensor fault, idle VALVE / PUMP checks paused.
+- No target and no measurement: with the hoses on the wheels a long hold deflates the tyres. That is the owner's call; the 60 s cap only limits one hold.
+

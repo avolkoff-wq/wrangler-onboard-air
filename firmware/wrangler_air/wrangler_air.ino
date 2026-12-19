@@ -13,6 +13,8 @@
 //                   long press or 3 s without a press disarm (log ARM_CANCEL). While running one press stops at once.
 //                   On CUSTOM the first press opens the value: turn 0.1 bar steps, press OK = save and arm,
 //                   long press = cancel (one look at the value before every custom run)
+//   PURGE           (0.8.4) with the valve fitted, one more position after CUSTOM. Hold the knob = valve open (fast low
+//                   rattle, at most 60 s per hold), release = closed. No start and no menu from this position.
 //   long press      held 2.0 s (from 0.3 s a "HOLD FOR MENU" bar fills along the bottom; released 0.5..2.0 s = nothing):
 //                   menu: CALIBRATE, LEARN, SENSOR (live volts for the bench), OUTPUT TEST, UNITS, TYRE, OFFSET, SETTLE, SCREEN,
 //                   RESET LEARNING, UPDATE, VERSION, HOURS, EXIT. Not while running.
@@ -128,6 +130,10 @@ float trimEdit = 1.0f;     // AUX1 TRIM being set
 float engVEdit = ENGINE_ON_V;   // ENGINE ON VOLTS being set
 int customStep = 0;        // CUSTOM screen: 0 = pressure, 1 = number of wheels
 uint8_t customWheels = 4;
+// PURGE (0.8.4, owner): the position after CUSTOM on the main screen. Not a preset: nothing in NVS, the phone keeps
+// showing the last preset. purgeOpen = this hold has the valve open; purgeSpent = the 60 s cap (or a refusal) ended
+// the hold, the knob must be released before the valve opens again.
+bool purgeSel = false, purgeOpen = false, purgeSpent = false;
 uint32_t resetArm = 0;   // RESET LEARNING waits for a second press
 int offIdx() { return settings.offAuto ? 0 : constrain((int)roundf(settings.offManual / 0.05f), 1, OFF_N); }
 int omxIdx() { return settings.omAuto ? 0 : constrain((int)roundf((settings.omMan - OFFMAX_LO) / 0.05f) + 1, 1, OMX_N); }
@@ -576,6 +582,8 @@ void loop() {
     if (pump.busy() && (pump.compressorOn() || pump.valveOpen()) && !sound::busy() && millis() - lastTick >= sound::workEveryMs(pump.valveOpen(), workProgress())) {
       lastTick = millis(); sound::work(pump.valveOpen());
     }
+    // PURGE: "trrrr" for as long as the knob holds the valve open
+    if (purgeOpen && pump.valveOpen() && !sound::busy() && millis() - lastTick >= PURGE_RATTLE_MS) { lastTick = millis(); sound::purge(); }
   }
   int steps; input::Btn b;           // b not const: MAIN swallows the press that stopped a run
   input::take(steps, b);              // knob and (later) phone through one queue (input.h)
@@ -593,7 +601,7 @@ void loop() {
   // the menu. Skipped while a result / error sound plays; a turn is silent during a run (it does nothing there).
   if (!sound::busy()) {
     if (b == input::Btn::SHORT) sound::click();
-    else if (b == input::Btn::LONG) { if (screen == Screen::MAIN && !pump.busy()) sound::menuIn(); else sound::hold(); }
+    else if (b == input::Btn::LONG) { if (screen == Screen::MAIN && purgeSel) {} else if (screen == Screen::MAIN && !pump.busy()) sound::menuIn(); else sound::hold(); }   // PURGE: a hold is the valve, no menu call
     else if (steps && !pump.busy()) sound::tick();
   }
 
@@ -614,28 +622,54 @@ void loop() {
     }
   }
 
+  // PURGE can only hold the valve on the main screen, on its own position (an error brings MAIN up with the position kept,
+  // the pulse is already off then; this covers every other way out)
+  if (purgeOpen && (screen != Screen::MAIN || !purgeSel)) { pump.pulseOff(); purgeOpen = false; }
+
   switch (screen) {
     case Screen::MAIN: {
       updateNoAir();
       if (armed && steps) { disarm("KNOB"); steps = 0; }               // a turn only cancels the armed start
       if (armed && millis() - armT >= ARM_MS) disarm("TIMEOUT");
-      if (steps && !pump.busy()) {
+      if (purgeSel && !DEFLATE) purgeSel = false;                        // VALVE switched off: no PURGE position
+      if (steps && !pump.busy() && !purgeOpen) {
         // the knob steps through the typical pressures (config.h PRESETS), clockwise = higher; CUSTOM is last
         // 0.7.3, owner: the presets go round (CUSTOM <-> HIGHWAY), like the menu; one step at a time, skipping a preset
         // below the lowest target in the direction of travel
+        // 0.8.4, owner: with the valve fitted one more position after CUSTOM: PURGE (index N_PRESETS, not a preset)
+        const int NP = N_PRESETS + (DEFLATE ? 1 : 0);
         const int dir = steps > 0 ? -1 : 1;
-        int i = settings.preset;
+        int i = purgeSel ? N_PRESETS : settings.preset;
         for (int k = 0; k < abs(steps); k++) {
           int tries = 0;
-          do { i = ((i + dir) % N_PRESETS + N_PRESETS) % N_PRESETS; } while (settings.presetBar(i) < TARGET_MIN && ++tries < N_PRESETS);
+          do { i = ((i + dir) % NP + NP) % NP; } while (i < N_PRESETS && settings.presetBar(i) < TARGET_MIN && ++tries < NP);
         }
-        settings.preset = i; settings.target = settings.presetBar(i);
+        purgeSel = i == N_PRESETS;
+        if (!purgeSel) { settings.preset = i; settings.target = settings.presetBar(i); }
         pump.clearResult();
       }
       static bool dirty = false; static uint32_t lastTurn = 0;
       if (steps) { dirty = true; lastTurn = millis(); }
       if (dirty && millis() - lastTurn > 2000) { settings.save(); dirty = false; }   // spare the flash
 
+      if (purgeSel) {
+        // PURGE: the valve is open only while the knob itself is down (the real pin, not a queued event), so a phone or
+        // USB press does nothing here. Opens as an OUTPUT TEST valve pulse capped at PURGE_MAX_MS: compressor forced off,
+        // refused during a run, closed by a sensor fault, idle VALVE / PUMP checks paused while it is open.
+        disarm("PURGE");
+        const bool down = input::btnDown && millis() - input::btnT >= PURGE_DEBOUNCE_MS;
+        if (!input::btnDown) purgeSpent = false;
+        if (down && !purgeOpen && !purgeSpent && pump.state() == PState::IDLE) {
+          if (pump.pulse(true, PURGE_MAX_MS)) { purgeOpen = true; wlog::ev("PURGE", wlog::kv("p", sensor.bar(settings.calA, settings.calB))); }
+          else { purgeSpent = true; sound::refuse(); }
+        }
+        if (purgeOpen && (!input::btnDown || !pump.pulsing())) {   // released, or the cap / a sensor fault closed the valve
+          if (pump.pulsing()) { pump.pulseOff(); pump.update(); }
+          purgeOpen = false; purgeSpent = input::btnDown;
+        }
+        if (b == input::Btn::SHORT && (pump.state() == PState::DONE || pump.state() == PState::ERROR)) pump.clearResult();
+        b = input::Btn::NONE;   // no start and no menu from this position: turn to a preset first
+      }
       // stop never needs two presses: while running any press stops, a short or medium one on release, a hold at 2 s
       // (the hold used to fire LONG, which is ignored during a run, and its release then gave nothing: the run went on)
       const bool stopNow = pump.busy() && (b == input::Btn::SHORT || b == input::Btn::MID || b == input::Btn::LONG);
