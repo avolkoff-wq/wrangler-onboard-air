@@ -23,7 +23,8 @@ import kotlin.math.sin
  * The DinMeter knob on the phone. Drag the ring around: one step per 18 degrees (clockwise = right), a haptic tick each.
  * The centre is the knob button: tap = press, 0.5-2 s = medium press, held 2 s = hold (menu / back), with a ring filling.
  */
-class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onButton: (Int) -> Unit) : View(ctx) {
+class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onButton: (Int) -> Unit,
+               private val onPurge: (Boolean) -> Unit = {}) : View(ctx) {
     var label = "PRESS"
         set(v) { if (field != v) { field = v; invalidate() } }
     /** the second line: what a hold does on this screen ("HOLD: MENU", "HOLD: BACK", "" = nothing) */
@@ -36,6 +37,12 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
     /** the preset shown on the main screen (-1 elsewhere): the dial marks it and the pointer settles on it */
     var preset = -1
         set(v) { if (field != v) { field = v; invalidate() } }
+    /** the VALVE is fitted: a ninth mark, PURGE, one step below CUSTOM */
+    var purgeAvail = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+    /** the DinMeter stands on PURGE: the centre is a dead-man button, the valve is open while the finger is down */
+    var purge = false
+        set(v) { if (field != v) { field = v; if (!v) releasePurge(); invalidate() } }
     /** armed or running: the pointer takes the accent colour */
     var busy = false
         set(v) { if (field != v) { field = v; invalidate() } }
@@ -46,7 +53,7 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
     private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private var angle = 0f            // drawn rotation of the ring
     private var lastA = 0f; private var acc = 0f
-    private var mode = 0              // 0 none, 1 turning, 2 button
+    private var mode = 0              // 0 none, 1 turning, 2 button, 3 PURGE held
     private var downAt = 0L; private var holdSent = false
     private val STEP = 18f
 
@@ -61,15 +68,17 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
     // owner: military style, the button is START / MENU. Engraved preset marks with stencil codes, a heavy steel ring
     // with straight knurling, a matte olive face with a raised pointer fin. No panel plate behind it (owner).
     private val CODES = arrayOf("CST", "RCV", "SND", "RCK", "TRL", "GRV", "RGH", "HWY")   // dial order, clockwise
+    private val CODES_P = arrayOf("PRG") + CODES
     override fun onDraw(c: Canvas) {
         val R = rad; val x = cx; val y = cy
         val ring = R * 0.74f; val ringIn = R * 0.6f; val face = R * 0.58f
         // no panel plate (owner: remove the square plate): the knob and its marks sit on the black background
         // engraved preset marks and stencil codes
-        val det = if (preset >= 0) (7 - preset) % 8 else -1
+        val codes = if (purgeAvail) CODES_P else CODES; val last = codes.size - 1
+        val det = if (preset in 0..last) last - preset else -1
         p.typeface = jeepFont; p.textSize = R * 0.085f; p.letterSpacing = 0.1f
-        for (i in 0..7) {
-            val a = Math.toRadians((135 + i * 270.0 / 7)); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+        for (i in 0..last) {
+            val a = Math.toRadians((135 + i * 270.0 / last)); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
             val on = i == det
             p.style = Paint.Style.STROKE; p.strokeWidth = (if (on) 3f else 2f) * dp; p.strokeCap = Paint.Cap.BUTT
             val dim = if (det < 0) 0x59 else 0xFF   // off the main screen the presets are not live
@@ -77,16 +86,16 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
             c.drawLine(x + ring * 1.03f * ca, y + ring * 1.03f * sa, x + R * 0.79f * ca, y + R * 0.79f * sa, p)
             p.style = Paint.Style.FILL
             val tx = x + R * 0.905f * ca; val ty = y + R * 0.905f * sa + p.textSize * 0.36f
-            val tw = p.measureText(CODES[i])
-            p.color = 0x99000000.toInt(); c.drawText(CODES[i], tx - tw / 2, ty - 0.7f * dp, p)          // engraved: dark above, light below
-            p.color = 0x33FFFFFF; c.drawText(CODES[i], tx - tw / 2, ty + 0.7f * dp, p)
+            val tw = p.measureText(codes[i])
+            p.color = 0x99000000.toInt(); c.drawText(codes[i], tx - tw / 2, ty - 0.7f * dp, p)          // engraved: dark above, light below
+            p.color = 0x33FFFFFF; c.drawText(codes[i], tx - tw / 2, ty + 0.7f * dp, p)
             p.color = if (on) accentLit() else (dim shl 24) or 0xC9C7B4
-            c.drawText(CODES[i], tx - tw / 2, ty, p)
+            c.drawText(codes[i], tx - tw / 2, ty, p)
         }
         p.letterSpacing = 0f
         // the pointer settles on the preset when the finger is off the knob
         if (det >= 0 && mode != 1) {
-            val target = 135f + det * 270f / 7f + 90f
+            val target = 135f + det * 270f / last + 90f
             var d = (target - angle) % 360f; if (d > 180) d -= 360; if (d < -180) d += 360
             if (kotlin.math.abs(d) > 0.3f) { angle += d * 0.25f; postInvalidateOnAnimation() } else angle += d
         }
@@ -111,7 +120,7 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
         p.strokeWidth = 1f * dp; p.color = 0x33FFFFFF; r.set(x - ring + dp, y - ring + dp, x + ring - dp, y + ring - dp); c.drawArc(r, 200f, 140f, false, p)
         p.style = Paint.Style.FILL
         // matte olive face, slightly domed; pressed: sinks a little
-        val pressed = mode == 2
+        val pressed = mode == 2 || mode == 3
         val fr = face * (if (pressed) 0.97f else 1f)
         p.color = Color.BLACK
         p.shader = RadialGradient(x - fr * 0.3f, y - fr * 0.35f, fr * 1.35f, 0xFF5E6446.toInt(), 0xFF2A2D1F.toInt(), Shader.TileMode.CLAMP)
@@ -129,7 +138,7 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
         c.drawRect(x - fr * 0.016f, y - fr * 0.95f, x + fr * 0.016f, y - fr * 0.5f, p)
         c.restore()
         // hold progress round the face
-        if (pressed && !holdSent) {
+        if (mode == 2 && !holdSent) {
             val held = SystemClock.uptimeMillis() - downAt
             if (held > 300) {
                 val f = ((held - 300) / 1700f).coerceIn(0f, 1f)
@@ -147,7 +156,7 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
         val l1 = label                    // the knob says what a press does now (START, STOP, OK, NEXT, SELECT)
         c.drawText(l1, x - p.measureText(l1) / 2, y + fr * 0.33f, p)
         p.textSize = fr * 0.11f; p.strokeWidth = p.textSize * 0.03f
-        val held = pressed && SystemClock.uptimeMillis() - downAt > 300 && !holdSent
+        val held = mode == 2 && SystemClock.uptimeMillis() - downAt > 300 && !holdSent
         p.color = if (held) 0xFFFFB020.toInt() else if (enabledLink) 0xFFBFBDAA.toInt() else 0xFF808070.toInt()
         if (p.measureText(sub) > fr * 1.5f) p.textSize *= fr * 1.5f / p.measureText(sub)
         c.drawText(sub, x - p.measureText(sub) / 2, y + fr * 0.52f, p)
@@ -170,7 +179,8 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
         val d = hypot(e.x - cx, e.y - cy)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (d <= inner) { mode = 2; downAt = SystemClock.uptimeMillis(); holdSent = false; postDelayed(holdTick, 50); invalidate() }
+                if (d <= inner && purge) { mode = 3; downAt = SystemClock.uptimeMillis(); postDelayed(purgeTick, 80); performHapticFeedback(HapticFeedbackConstants.CONFIRM); invalidate() }
+                else if (d <= inner) { mode = 2; downAt = SystemClock.uptimeMillis(); holdSent = false; postDelayed(holdTick, 50); invalidate() }
                 else if (d <= rad * 1.15f) { mode = 1; lastA = ang(e); acc = 0f }
                 else return false
                 parent.requestDisallowInterceptTouchEvent(true)
@@ -190,10 +200,20 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
                     onButton(if (held < 500) Ble.PRESS else Ble.MID)
                     performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                 }
+                releasePurge()
                 mode = 0; removeCallbacks(holdTick); invalidate()
             }
         }
         return true
+    }
+
+    /** PURGE: finger up, another screen or the app paused; the DinMeter also shuts the valve by itself without the repeats */
+    fun releasePurge() {
+        if (mode != 3) return
+        mode = 0; removeCallbacks(purgeTick); onPurge(false); invalidate()
+    }
+    private val purgeTick = object : Runnable {
+        override fun run() { if (mode == 3) { onPurge(true); postDelayed(this, 200) } }
     }
 
     private val holdTick = object : Runnable {

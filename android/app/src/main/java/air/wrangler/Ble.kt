@@ -25,7 +25,7 @@ import java.util.UUID
 
 /**
  * BLE link to the DinMeter (firmware ble.h). The DinMeter holds all state: this class only
- *  - reads STATE (36 bytes) and SCREEN (display list frames, dlist.h) notifications,
+ *  - reads STATE (62 bytes, older firmware sends fewer) and SCREEN (display list frames, dlist.h) notifications,
  *  - writes INPUT (1 byte: 1 left, 2 right, 3 press, 4 medium press, 5 hold), which needs a bonded, encrypted link.
  * GATT operations go through one queue (Android runs one at a time). Reconnects by itself.
  */
@@ -46,7 +46,14 @@ class Ble(private val ctx: Context, private val listener: Listener) {
                      val aux1: Float, val runMs: Long, val phaseMs: Long, val seq: Long, val adcFails: Long, val p0: Float,
                      val customEdit: Float = 0f, val customStep: Int = 0, val customWheels: Int = 4,
                      val sndSeq: Int = -1, val sndId: Int = 0,
-                     val psi: Boolean = false, val presets: FloatArray? = null)   // 0.8.0: units and the preset table of the DinMeter
+                     val psi: Boolean = false, val presets: FloatArray? = null,   // 0.8.0: units and the preset table of the DinMeter
+                     // firmware 0.8.5: the PURGE position (fitted / selected / valve open / release the knob first), seconds left,
+                     // the CLEAN FILTERS note, the wheels of CUSTOM, the engine line while armed (1 off, 2 no voltage, 3 on?)
+                     val purgeAvail: Boolean = false, val purge: Boolean = false, val purgeOpen: Boolean = false, val purgeSpent: Boolean = false,
+                     val filters: Boolean = false, val purgeLeft: Int = 0, val wheels: Int = 4, val engLine: Int = 0) {
+        /** a run is on: SETTLE .. VENT, and PROBE (9, firmware 0.8.3) */
+        val running get() = state in 1..6 || state == 9
+    }
 
     companion object {
         val SVC: UUID = UUID.fromString("7a1f0001-5c0e-4b6a-9d2f-57a1e5a1c0de")
@@ -54,7 +61,7 @@ class Ble(private val ctx: Context, private val listener: Listener) {
         val INPUT: UUID = UUID.fromString("7a1f0003-5c0e-4b6a-9d2f-57a1e5a1c0de")
         val SCREEN: UUID = UUID.fromString("7a1f0004-5c0e-4b6a-9d2f-57a1e5a1c0de")
         val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
-        const val LEFT = 1; const val RIGHT = 2; const val PRESS = 3; const val MID = 4; const val HOLD = 5; const val BACK = 6; const val ICONS = 9
+        const val LEFT = 1; const val RIGHT = 2; const val PRESS = 3; const val MID = 4; const val HOLD = 5; const val BACK = 6; const val PURGE_HELD = 7; const val PURGE_OFF = 8; const val ICONS = 9
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -93,6 +100,15 @@ class Ble(private val ctx: Context, private val listener: Listener) {
         if (!ready) return
         val c = g.getService(SVC)?.getCharacteristic(INPUT) ?: return
         enqueue { write(g, c, byteArrayOf(code.toByte())) ; pendingInput = code }
+    }
+
+    /** PURGE held on the phone: a dead-man signal, repeated by KnobView; the DinMeter shuts the valve 0.8 s after the last one.
+     *  Never queued behind other writes (a late "held" must not follow the release) and never resent after pairing. */
+    fun purge(held: Boolean) {
+        val g = gatt ?: return
+        if (!ready || (held && (busy || ops.isNotEmpty()))) return
+        val c = g.getService(SVC)?.getCharacteristic(INPUT) ?: return
+        enqueue { write(g, c, byteArrayOf((if (held) PURGE_HELD else PURGE_OFF).toByte())); pendingInput = null }
     }
 
     // ---------- scan ----------
@@ -241,13 +257,16 @@ class Ble(private val ctx: Context, private val listener: Listener) {
         fun u32(i: Int) = (0 until 4).fold(0L) { a, k -> a or ((b[i + k].toLong() and 0xFF) shl (8 * k)) }
         val fl = b[7].toInt()
         fun u8(i: Int) = b[i].toInt() and 0xFF
+        val f2 = if (b.size >= 62) u8(58) else 0   // firmware 0.8.5
         return State(u8(1), u8(2), u8(3), u8(4), u8(5), u8(6),
             fl and 1 != 0, fl and 2 != 0, fl and 4 != 0, fl and 8 != 0, fl and 16 != 0, fl and 32 != 0, fl and 64 != 0,
             s16(8) / 1000f, s16(10) / 1000f, s16(12) / 1000f, s16(14) / 1000f, s16(16) / 100f,
             u32(18), u32(22), u32(26), u32(30), if (b.size >= 36) s16(34) / 1000f else 0f,
             if (b.size >= 40) s16(36) / 1000f else 0f, if (b.size >= 40) u8(38) else 0, if (b.size >= 40) u8(39) else 4,
             if (b.size >= 42) u8(40) else -1, if (b.size >= 42) u8(41) else 0,
-            fl and 128 != 0, if (b.size >= 58) FloatArray(8) { s16(42 + 2 * it) / 1000f } else null)
+            fl and 128 != 0, if (b.size >= 58) FloatArray(8) { s16(42 + 2 * it) / 1000f } else null,
+            f2 and 1 != 0, f2 and 2 != 0, f2 and 4 != 0, f2 and 8 != 0, f2 and 16 != 0,
+            if (b.size >= 62) u8(59) else 0, if (b.size >= 62) u8(60) else 4, if (b.size >= 62) u8(61) else 0)
     }
 
     private fun status(t: String) = listener.onStatus(t)

@@ -57,7 +57,7 @@ class MainActivity : Activity(), Ble.Listener {
         home = HomeView(this) { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }
         mirror = ScreenView(this, { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }, { send(it) })
         menuView = MenuView(this) { send(it) }
-        knob = KnobView(this, { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }, { send(it) })
+        knob = KnobView(this, { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }, { send(it) }, { Link.ble?.purge(it) })
 
         // status pill: dot + text
         dot = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF636366.toInt()) } }
@@ -112,6 +112,9 @@ class MainActivity : Activity(), Ble.Listener {
         else startBle()
     }
 
+    // PURGE: the finger can not be trusted once the app is not in front; the rattle follows the next STATE
+    override fun onPause() { super.onPause(); knob.releasePurge(); Sounds.rattle(false) }
+
     // the link stays up while the app is open (the PIN dialog and a dark screen pause the activity); closed with the app
     override fun onDestroy() {
         super.onDestroy()
@@ -144,18 +147,22 @@ class MainActivity : Activity(), Ble.Listener {
         mirror.visibility = if (onMain || onMenu) View.GONE else View.VISIBLE
         home.online = online; mirror.offline = !online
         knob.enabledLink = online
-        val running = s != null && s.state in 1..6
+        val running = s != null && s.running
+        val purge = online && s != null && s.screen == 0 && s.purge && !running && s.state != 8
+        knob.purge = purge
         knob.label = when {
             s == null -> "PRESS"
             s.screen == 7 -> if (s.customStep == 0) "NEXT" else "OK"
             onMenu -> "SELECT"
             !onMain -> hintVerb() ?: "SELECT"   // service screens: what the DinMeter's own hint says a press does
             running -> "STOP"
+            purge && s.state != 7 -> if (s.purgeOpen) "OPEN" else if (s.purgeSpent) "RELEASE" else "HOLD"
             s.state == 7 || s.state == 8 -> "OK"
             s.armStage > 0 -> "START"
             else -> "START"
         }
         knob.sub = when {
+            purge -> if (s?.purgeSpent == true && !s.purgeOpen) "KNOB" else "VALVE"   // short: the pointer passes beside it
             s == null || s.screen == 0 -> "HOLD: MENU"
             s.screen == 7 -> if (s.customStep == 0) "HOLD: CANCEL" else "HOLD: BACK"
             onMenu -> "HOLD: EXIT"
@@ -164,14 +171,16 @@ class MainActivity : Activity(), Ble.Listener {
         knob.accent = when {            // pointer and lit code: white idle, amber armed / running, red on an error
             s == null -> 0xFF636366.toInt()
             s.state == 8 || s.armStage == 2 -> HomeView.RED
+            purge && s.purgeOpen -> HomeView.BLUE
             running || s.armStage == 1 -> 0xFFFFB020.toInt()
             else -> 0xFFF5F5F7.toInt()
         }
         (dot.background as GradientDrawable).setColor(if (online) HomeView.GREEN else 0xFF636366.toInt())
         // the link capsule moves into the scene card on the main screen (advisor); the top pill stays for search / errors
         pillView.visibility = if (online && onMain) View.GONE else View.VISIBLE
-        knob.preset = if (onMain && s != null) s.preset else -1
-        knob.busy = s != null && (s.state in 1..6 || s.armStage > 0)
+        knob.purgeAvail = s?.purgeAvail == true
+        knob.preset = if (onMain && s != null) (if (s.purge) HomeView.PURGE else s.preset) else -1
+        knob.busy = s != null && (running || s.armStage > 0 || s.purgeOpen)
         // the preset icon of the main screen: the ICON item of the newest frame
         val key = Link.frame?.items?.firstOrNull { it.kind == Frame.ICON }?.raw
         if (key != null) {
@@ -203,11 +212,12 @@ class MainActivity : Activity(), Ble.Listener {
     }
 
     // ---------- Ble.Listener (UI thread) ----------
-    override fun onStatus(text: String) = runOnUiThread { status.text = text; if (Link.ble?.connected != true) sndSeq = -1; refresh() }
+    override fun onStatus(text: String) = runOnUiThread { status.text = text; if (Link.ble?.connected != true) { sndSeq = -1; Sounds.rattle(false) }; refresh() }
     private var sndSeq = -1
     override fun onState(s: Ble.State) = runOnUiThread {
         // the DinMeter's sounds on the phone too: play what it just started (not the one that was current when we connected)
         if (s.sndSeq >= 0) { if (sndSeq >= 0 && s.sndSeq != sndSeq) Sounds.play(s.sndId); sndSeq = s.sndSeq }
+        Sounds.rattle(s.purgeOpen && Link.ble?.connected == true && hasWindowFocus())
         home.state = s; mirror.screenId = s.screen; refresh()
     }
     override fun onFrame(f: Frame) = runOnUiThread { mirror.frame = f; refresh() }

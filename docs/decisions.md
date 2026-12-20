@@ -354,3 +354,13 @@ Owner's request. With the valve fitted the main screen has one more position aft
 - After the flash: fw 0.8.4, tyre 285/70R17, presets, calibration, hours and 2 BT bonds kept.
 - Relays over USB, K1 5 x and VALVE 5 x: every `io` line shows the right output on, fault=0; the owner confirms both click.
 - AUX1 jumps 7.2-9.3 V between readings on this bench, cause not found yet. Not checked on the block: PURGE, HOSE CHECK, RUN CHECK.
+
+## 2026-12-20 Firmware 0.8.5 + app 0.9.2: the phone always mirrors the DinMeter in full
+
+Owner's rule: every position and screen of the DinMeter is on the phone too, always. This replaces the 0.8.4 decision to keep PURGE off the phone.
+- PURGE in the app: ninth dial mark PRG and page dot, live line pressure, VALVE OPEN with the seconds left, the rattle. The finger on the app's knob holds the valve open, as the real knob does.
+- Dead-man: the app writes INPUT 7 every 200 ms while the finger is down and 8 on release. Without a repeat for 0.8 s (`PURGE_PHONE_MS`), or on a BLE disconnect, the DinMeter shuts the valve itself. The 60 s cap per hold and the OUTPUT TEST interlocks are unchanged. Still needs a bonded phone.
+- STATE packet 58 -> 62 bytes: PURGE flags and CLEAN FILTERS, seconds left, wheels of CUSTOM, engine line. Old app + new firmware and new app + old firmware both keep working, without the new items.
+- Other gaps found on the main screen and closed: PROBE (hose check, state 9) was drawn as idle; CLEAN FILTERS, the CUSTOM wheel count and the engine line while armed were missing.
+- USB: `phold` / `prel` type the phone's hold for the bench; `ui` has four more fields at the end (PURGE selected, open, release first, seconds left).
+- Bench 20.12 over USB: press and hold do nothing on PURGE, `phold` opens the valve output, it closes within 0.8 s of the last repeat and at once on `prel`, no effect off PURGE. App screens checked on the phone.

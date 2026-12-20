@@ -7,7 +7,7 @@
 //   VALVE (deflate valve fitted, schematic C), DEMO (virtual tyres for the desk, never saved, off at every power-up).
 // The USB serial log, LIVE stream and commands are always on.
 #define BENCH_USB 1
-#define FW_VERSION "0.8.4"
+#define FW_VERSION "0.8.5"
 inline bool g_valve = true;     // menu VALVE, saved (Settings::valve)
 inline bool g_demo  = false;    // menu DEMO, RAM only
 inline float g_fakeV = -1;      // USB "fake <bar>": pin voltage the sensor pretends to read (< 0 = off), RAM only
@@ -165,6 +165,7 @@ constexpr uint32_t IO_HOLD_MS      = 30000; // menu IO TEST / USB "k1 on", "valv
 // PURGE (0.8.4, owner): one more position on the main screen, after CUSTOM. The valve is open while the knob is held.
 constexpr uint32_t PURGE_MAX_MS      = 60000; // one hold opens the valve at most this long, then the knob must be released
 constexpr uint32_t PURGE_DEBOUNCE_MS = 80;    // the knob must be down this long before the valve opens
+constexpr uint32_t PURGE_PHONE_MS    = 800;   // 0.8.5: the phone repeats "held" every 200 ms; nothing for this long = released (link lost, app gone)
 constexpr uint32_t PURGE_RATTLE_MS   = 55;    // "trrrr" while the valve is open: one short low tick this often
 constexpr uint32_t LEARN_DEF_MS  = 20000;  // menu LEARN DEFLATE: valve open exactly this long
 constexpr float    LEARN_DEF_MIN_BAR = 1.5f; // LEARN DEFLATE needs at least this static pressure

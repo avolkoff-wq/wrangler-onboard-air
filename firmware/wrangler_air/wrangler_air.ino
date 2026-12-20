@@ -14,7 +14,7 @@
 //                   On CUSTOM the first press opens the value: turn 0.1 bar steps, press OK = save and arm,
 //                   long press = cancel (one look at the value before every custom run)
 //   PURGE           (0.8.4) with the valve fitted, one more position after CUSTOM. Hold the knob = valve open (fast low
-//                   rattle, at most 60 s per hold), release = closed. No start and no menu from this position.
+//                   rattle, at most 60 s per hold), release = closed. The phone mirrors it and can hold it too (0.8.5). No start and no menu from this position.
 //   long press      held 2.0 s (from 0.3 s a "HOLD FOR MENU" bar fills along the bottom; released 0.5..2.0 s = nothing):
 //                   menu: CALIBRATE, LEARN, SENSOR (live volts for the bench), OUTPUT TEST, UNITS, TYRE, OFFSET, SETTLE, SCREEN,
 //                   RESET LEARNING, UPDATE, VERSION, HOURS, EXIT. Not while running.
@@ -130,8 +130,8 @@ float trimEdit = 1.0f;     // AUX1 TRIM being set
 float engVEdit = ENGINE_ON_V;   // ENGINE ON VOLTS being set
 int customStep = 0;        // CUSTOM screen: 0 = pressure, 1 = number of wheels
 uint8_t customWheels = 4;
-// PURGE (0.8.4, owner): the position after CUSTOM on the main screen. Not a preset: nothing in NVS, the phone keeps
-// showing the last preset. purgeOpen = this hold has the valve open; purgeSpent = the 60 s cap (or a refusal) ended
+// PURGE (0.8.4, owner): the position after CUSTOM on the main screen. Not a preset: nothing in NVS. The phone
+// shows it too and can hold it (0.8.5). purgeOpen = this hold has the valve open; purgeSpent = the 60 s cap (or a refusal) ended
 // the hold, the knob must be released before the valve opens again.
 bool purgeSel = false, purgeOpen = false, purgeSpent = false;
 uint32_t resetArm = 0;   // RESET LEARNING waits for a second press
@@ -292,7 +292,7 @@ void benchCommand(String c) {
   c.trim(); c.toLowerCase();
   if (!c.length()) return;
   if (c == "help") {
-    Serial.println("# commands: status | log | runs | run <id> | clear | pulse k1 | pulse valve | k1 on|off | valve on|off | fake <bar>|off | io | ui | dl | presets | press | mid | hold | left | right | help");
+    Serial.println("# commands: status | log | runs | run <id> | clear | pulse k1 | pulse valve | k1 on|off | valve on|off | fake <bar>|off | io | ui | dl | presets | press | mid | hold | left | right | phold | prel | help");
     Serial.println("# k1 / valve on: held up to 30 s, never both; fake: the sensor reads the typed pressure (FAKE tag), off at power-up");
   } else if (c == "status") {
     Serial.printf("# fw %s  preset %s  target %.2f bar  sensor %.3f bar (%.3f V)%s  state %d err %d\n", FW_VERSION,
@@ -347,9 +347,9 @@ void benchCommand(String c) {
                   u.aux1, u.k1, u.valve, u.fake, u.state, u.err, (unsigned long)u.adcFails);   // last field: failed ADC2 samples since the last RUN
   } else if (c == "ui") {   // the screen as data (ui_state.h): what the BLE notify will send
     const UiSnapshot u = uiRead();
-    Serial.printf("UI,%lu,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.2f,%.3f,%.2f,%d,%d,%d,%d,%d,%lu,%lu\n", (unsigned long)u.seq, u.screen, u.menuPos,
+    Serial.printf("UI,%lu,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.2f,%.3f,%.2f,%d,%d,%d,%d,%d,%lu,%lu,%d,%d,%d,%d\n", (unsigned long)u.seq, u.screen, u.menuPos,
                   u.preset, u.state, u.err, u.armStage, u.bar, u.est, u.target, u.staticBar, u.aux1, u.k1, u.valve, u.noAir,
-                  u.inBand, u.offTarget, (unsigned long)u.runMs, (unsigned long)u.phaseMs);
+                  u.inBand, u.offTarget, (unsigned long)u.runMs, (unsigned long)u.phaseMs, u.purgeSel, u.purgeOpen, u.purgeSpent, u.purgeLeft);
   } else if (c == "dl") {   // the screen as drawn: every text with its box, for the bench layout check (tools/bench_auto.py)
     if (!dl::force) { dl::force = true; Serial.println("# dl: recording on, ask again"); return; }
     Serial.printf("DL,%d,%d,%d,%d\n", dl::W, dl::H, dl::nReady, (int)screen);
@@ -361,6 +361,8 @@ void benchCommand(String c) {
     }
   } else if (c == "press" || c == "mid" || c == "hold" || c == "left" || c == "right") {   // the phone path, typed: same queue as the knob (mid = the 1 s press, 0.8.0)
     input::send(c == "left" ? -1 : c == "right" ? 1 : 0, c == "press" ? input::Btn::SHORT : c == "mid" ? input::Btn::MID : c == "hold" ? input::Btn::LONG : input::Btn::NONE, input::Src::USB);
+  } else if (c == "phold" || c == "prel") {   // PURGE held / released on the phone, typed: "phold" counts for PURGE_PHONE_MS
+    input::phoneHold(c == "phold");
   } else if (c == "k1 on" || c == "valve on") {
     const bool v = c.startsWith("valve");
     if (v && !DEFLATE) Serial.println("# no valve (menu VALVE off)");
@@ -466,6 +468,10 @@ void publishUi(int scr) {
   u.fake = g_fakeV >= 0; u.demo = g_demo;
   u.bar = sensor.bar(settings.calA, settings.calB); u.est = pump.estimate(); u.target = settings.target; u.staticBar = pump.staticBar(); u.p0 = pump.p0(); u.customEdit = customEdit; u.customStep = customStep; u.customWheels = customWheels;
   u.psi = settings.psi; for (int i = 0; i < N_PRESETS && i < 8; i++) u.presets[i] = settings.presetBar(i);
+  u.purgeAvail = DEFLATE; u.purgeSel = purgeSel; u.purgeOpen = purgeOpen && pump.valveOpen(); u.purgeSpent = purgeSpent;
+  u.purgeLeft = u.purgeOpen ? (uint8_t)min((pump.pulseLeft() + 999) / 1000, (uint32_t)255) : 0;
+  u.filters = filtersDue(); u.wheels = settings.wheels;
+  u.engLine = armed && idleDir(settings.target) == D_UP && *engText(engine()) ? (engine() == Eng::OFF ? 1 : engine() == Eng::NOMOD ? 2 : 3) : 0;
   u.aux1 = supply.volts(); u.runMs = pump.runMs(); u.phaseMs = pump.phaseMs(); u.adcFails = adc2::fails;
   uiPublish(u);
   ble::update(u);   // notify the phone (ble.h), nothing when BT is off
@@ -625,6 +631,7 @@ void loop() {
   // PURGE can only hold the valve on the main screen, on its own position (an error brings MAIN up with the position kept,
   // the pulse is already off then; this covers every other way out)
   if (purgeOpen && (screen != Screen::MAIN || !purgeSel)) { pump.pulseOff(); purgeOpen = false; }
+  if (screen != Screen::MAIN || !purgeSel) input::phoneHold(false);
 
   switch (screen) {
     case Screen::MAIN: {
@@ -653,19 +660,20 @@ void loop() {
       if (dirty && millis() - lastTurn > 2000) { settings.save(); dirty = false; }   // spare the flash
 
       if (purgeSel) {
-        // PURGE: the valve is open only while the knob itself is down (the real pin, not a queued event), so a phone or
-        // USB press does nothing here. Opens as an OUTPUT TEST valve pulse capped at PURGE_MAX_MS: compressor forced off,
+        // PURGE: the valve is open only while the knob is down (the real pin, not a queued event) or the phone keeps
+        // repeating that its knob is held (0.8.5, input.h phoneHold); a phone or USB press alone does nothing here. Opens as an OUTPUT TEST valve pulse capped at PURGE_MAX_MS: compressor forced off,
         // refused during a run, closed by a sensor fault, idle VALVE / PUMP checks paused while it is open.
         disarm("PURGE");
-        const bool down = input::btnDown && millis() - input::btnT >= PURGE_DEBOUNCE_MS;
-        if (!input::btnDown) purgeSpent = false;
+        const bool phone = input::phoneHeld(), any = input::btnDown || phone;
+        const bool down = phone || (input::btnDown && millis() - input::btnT >= PURGE_DEBOUNCE_MS);
+        if (!any) purgeSpent = false;
         if (down && !purgeOpen && !purgeSpent && pump.state() == PState::IDLE) {
-          if (pump.pulse(true, PURGE_MAX_MS)) { purgeOpen = true; wlog::ev("PURGE", wlog::kv("p", sensor.bar(settings.calA, settings.calB))); }
+          if (pump.pulse(true, PURGE_MAX_MS)) { purgeOpen = true; wlog::ev("PURGE", wlog::kv("p", sensor.bar(settings.calA, settings.calB)) + wlog::kv("src", String(phone ? "PHONE" : "KNOB"))); }
           else { purgeSpent = true; sound::refuse(); }
         }
-        if (purgeOpen && (!input::btnDown || !pump.pulsing())) {   // released, or the cap / a sensor fault closed the valve
+        if (purgeOpen && (!any || !pump.pulsing())) {   // released, or the cap / a sensor fault closed the valve
           if (pump.pulsing()) { pump.pulseOff(); pump.update(); }
-          purgeOpen = false; purgeSpent = input::btnDown;
+          purgeOpen = false; purgeSpent = any;
         }
         if (b == input::Btn::SHORT && (pump.state() == PState::DONE || pump.state() == PState::ERROR)) pump.clearResult();
         b = input::Btn::NONE;   // no start and no menu from this position: turn to a preset first

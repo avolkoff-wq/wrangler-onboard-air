@@ -30,6 +30,7 @@ object Sounds {
         12 to listOf(N(2800, 15, 0)),                                  // compressor tick
         13 to listOf(N(1000, 60, 0)),                                  // valve knock
         14 to List(3) { N(3500, 120, 60) },
+        100 to listOf(N(900, 22, 33)),                                 // PURGE rattle, looped (phone only, not a firmware id)
     )
     private val tracks = HashMap<Int, AudioTrack>()
 
@@ -64,5 +65,17 @@ object Sounds {
         try { if (t.playState == AudioTrack.PLAYSTATE_PLAYING) t.stop(); t.reloadStaticData(); t.play() } catch (_: Exception) {}
     }
 
-    fun release() { tracks.values.forEach { try { it.release() } catch (_: Exception) {} }; tracks.clear() }
+    // PURGE (firmware 0.8.5): the DinMeter's fast low rattle, one 900 Hz tick every 55 ms, looped here while the valve is
+    // open; it is not sent as a sound id, 18 marks a second would flood the link
+    private var rattle: AudioTrack? = null
+    fun rattle(on: Boolean) {
+        try {
+            if (!on) { rattle?.let { if (it.playState == AudioTrack.PLAYSTATE_PLAYING) it.stop() }; return }
+            val t = rattle ?: (build(100) ?: return).also { rattle = it }
+            if (t.playState == AudioTrack.PLAYSTATE_PLAYING) return
+            t.reloadStaticData(); t.setLoopPoints(0, SR * 55 / 1000, -1); t.play()
+        } catch (_: Exception) {}
+    }
+
+    fun release() { try { rattle?.release() } catch (_: Exception) {}; rattle = null;  tracks.values.forEach { try { it.release() } catch (_: Exception) {} }; tracks.clear() }
 }

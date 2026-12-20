@@ -24,6 +24,10 @@ struct UiSnapshot {
   uint32_t runMs = 0, phaseMs = 0;
   uint32_t adcFails = 0;
   bool     psi = false;     // display units (0.8.0)
+  // 0.8.5, the phone mirrors all of the main screen: the PURGE position (fitted / selected / valve open / release first),
+  // seconds left of the hold, the CLEAN FILTERS note, the wheels of CUSTOM, the engine line while armed (0 none, 1 ENGINE OFF, 2 NO VOLTAGE, 3 ENGINE ON?)
+  bool     purgeAvail = false, purgeSel = false, purgeOpen = false, purgeSpent = false, filters = false;
+  uint8_t  purgeLeft = 0, wheels = 4, engLine = 0;
   float    presets[8] = {}; // the preset pressures of the tyre size in use, bar (0.8.0, menu PRESETS)
 };
 

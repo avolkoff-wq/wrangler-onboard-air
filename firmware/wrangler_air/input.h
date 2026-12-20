@@ -56,6 +56,12 @@ Btn button() {
 // how long the button has been held so far, 0 when it is up or the LONG has already fired
 uint32_t heldMs() { return (btnDown && !btnLongSent) ? millis() - btnT : 0; }
 
+// PURGE held on the phone (0.8.5, owner: the phone mirrors everything). Not a queued event but a dead-man signal: the app
+// repeats it while the finger is down, and without a repeat for PURGE_PHONE_MS the valve closes. Set in the BLE task.
+inline volatile uint32_t phoneHoldT = 0;
+inline void phoneHold(bool on) { const uint32_t t = millis(); phoneHoldT = on ? (t ? t : 1) : 0; }
+inline bool phoneHeld() { const uint32_t t = phoneHoldT; return t && millis() - t < PURGE_PHONE_MS; }
+
 // ---------- one input path for the knob and, later, the phone (review item 4) ----------
 // Every source puts {steps, button} events into one FreeRTOS queue: the knob from loop() (poll), a BLE task from its
 // own thread (send). loop() takes them with take(): steps are summed, at most one button per pass, the rest waits.

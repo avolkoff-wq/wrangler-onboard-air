@@ -5,6 +5,7 @@
 //   STATE   7a1f0002-...  read + notify, open: any phone may watch. 36 bytes, little endian (pack() below); bytes 34-35 p0 (0.7.2)
 //   INPUT   7a1f0003-...  write, needs an authenticated encrypted link (a bonded phone): 1 byte,
 //                         1 = left, 2 = right, 3 = press, 4 = medium press, 5 = hold, 6 = back (one level up),
+//                         7 = PURGE held (repeated every 200 ms, input.h phoneHold), 8 = PURGE released (0.8.5),
 //                         9 = send the preset icon again
 //                         SCREEN also carries 'M' blobs: the current menu level as a list (0.7.3)
 //   SCREEN  7a1f0004-...  notify, open: the display list of the current screen (dlist.h), sent in chunks
@@ -49,8 +50,10 @@ inline int connected() { return on && server ? server->getConnectedCount() : 0; 
 inline int bonds() { return on ? NimBLEDevice::getNumBonds() : 0; }
 
 // STATE packet, 58 bytes (36 until 0.7.3; 36-37 CUSTOM value mbar, 38 step, 39 wheels; 40 sound counter, 41 sound id;
-// 0.8.0: 42-57 the eight preset pressures of the tyre size in use, mbar; flags bit 7 = PSI on the screen)
-constexpr size_t STATE_N = 58;
+// 0.8.0: 42-57 the eight preset pressures of the tyre size in use, mbar; flags bit 7 = PSI on the screen;
+// 0.8.5, 62 bytes: 58 flags PURGE fitted 1, selected 2, valve open 4, release first 8, CLEAN FILTERS 16; 59 seconds left of
+// the PURGE hold; 60 wheels of CUSTOM; 61 engine line while armed)
+constexpr size_t STATE_N = 62;
 inline size_t pack(const UiSnapshot& u, uint8_t* b) {
   auto p16 = [&](int i, int32_t v) { v = constrain(v, -32768, 32767); b[i] = v & 0xFF; b[i + 1] = (v >> 8) & 0xFF; };
   auto p32 = [&](int i, uint32_t v) { for (int k = 0; k < 4; k++) b[i + k] = (v >> (8 * k)) & 0xFF; };
@@ -63,12 +66,14 @@ inline size_t pack(const UiSnapshot& u, uint8_t* b) {
   p16(36, lroundf(u.customEdit * 1000)); b[38] = u.customStep; b[39] = u.customWheels;   // CUSTOM editor (0.7.4)
   b[40] = g_sndSeq; b[41] = g_sndId;   // the last sound (sound.h mark), for the phone to play too (0.7.6)
   for (int i = 0; i < 8; i++) p16(42 + 2 * i, lroundf(u.presets[i] * 1000));   // the preset table (0.8.0)
+  b[58] = (u.purgeAvail ? 1 : 0) | (u.purgeSel ? 2 : 0) | (u.purgeOpen ? 4 : 0) | (u.purgeSpent ? 8 : 0) | (u.filters ? 16 : 0);
+  b[59] = u.purgeLeft; b[60] = u.wheels; b[61] = u.engLine;
   return STATE_N;
 }
 
 class ServerCb : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer*, NimBLEConnInfo&) override { evConn = true; screenNow = true; iconReset = true; }
-  void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int reason) override { discReason = reason; evDisc = true; }
+  void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int reason) override { input::phoneHold(false); discReason = reason; evDisc = true; }
   uint32_t onPassKeyDisplay() override { return pairing() ? pin : (esp_random() % 1000000); }   // no window: nobody knows it
   void onAuthenticationComplete(NimBLEConnInfo& ci) override {
     authInfo = (ci.isEncrypted() ? 1 : 0) | (ci.isAuthenticated() ? 2 : 0) | (ci.isBonded() ? 4 : 0) | (ci.getSecKeySize() << 4);
@@ -89,6 +94,8 @@ class InputCb : public NimBLECharacteristicCallbacks {
       case 4: ok = input::send(0, input::Btn::MID, input::Src::PHONE); break;
       case 5: ok = input::send(0, input::Btn::LONG, input::Src::PHONE); break;
       case 6: ok = input::send(0, input::Btn::BACK, input::Src::PHONE); break;   // the phone back key: one level up
+      case 7: input::phoneHold(true);  ok = true; break;                           // PURGE: only acts on that position
+      case 8: input::phoneHold(false); ok = true; break;
       case 9: iconReset = true; ok = true; break;                                  // the phone lost an icon: send again
     }
     if (ok) inputs = inputs + 1;
