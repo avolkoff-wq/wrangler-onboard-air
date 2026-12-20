@@ -57,7 +57,7 @@ class MainActivity : Activity(), Ble.Listener {
         home = HomeView(this) { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }
         mirror = ScreenView(this, { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }, { send(it) })
         menuView = MenuView(this) { send(it) }
-        knob = KnobView(this, { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }, { send(it) }, { Link.ble?.purge(it) })
+        knob = KnobView(this, { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }, { send(it) }, { purgeHold(it) })
 
         // status pill: dot + text
         dot = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF636366.toInt()) } }
@@ -134,6 +134,14 @@ class MainActivity : Activity(), Ble.Listener {
         Link.ble?.start()
     }
 
+    // PURGE by the finger: its end silences the rattle here at once, before the DinMeter's answer; purgeMute keeps it silent
+    // until a STATE with the valve closed arrives (3 s at most: the real knob may still hold the valve)
+    private var purgeMute = 0L; private var purgeDown = false; private var purgeWas = false
+    private fun purgeHold(held: Boolean) {
+        if (held != purgeDown) { purgeDown = held; android.util.Log.i("Purge", if (held) "finger down" else "finger up") }
+        if (!held) { purgeMute = android.os.SystemClock.uptimeMillis() + 3000; Sounds.rattle(false) } else purgeMute = 0L
+        Link.ble?.purge(held)
+    }
     private fun send(code: Int) { Link.ble?.send(code) }
 
     // which view, knob label and colour
@@ -217,7 +225,9 @@ class MainActivity : Activity(), Ble.Listener {
     override fun onState(s: Ble.State) = runOnUiThread {
         // the DinMeter's sounds on the phone too: play what it just started (not the one that was current when we connected)
         if (s.sndSeq >= 0) { if (sndSeq >= 0 && s.sndSeq != sndSeq) Sounds.play(s.sndId); sndSeq = s.sndSeq }
-        Sounds.rattle(s.purgeOpen && Link.ble?.connected == true && hasWindowFocus())
+        if (s.purgeOpen != purgeWas) { purgeWas = s.purgeOpen; android.util.Log.i("Purge", if (s.purgeOpen) "valve open" else "valve closed") }
+        if (!s.purgeOpen) purgeMute = 0L
+        Sounds.rattle(s.purgeOpen && android.os.SystemClock.uptimeMillis() >= purgeMute && Link.ble?.connected == true && hasWindowFocus())
         home.state = s; mirror.screenId = s.screen; refresh()
     }
     override fun onFrame(f: Frame) = runOnUiThread { mirror.frame = f; refresh() }

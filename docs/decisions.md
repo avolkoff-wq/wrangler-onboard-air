@@ -371,3 +371,11 @@ Owner's rule: every position and screen of the DinMeter is on the phone too, alw
 - DinMeter `drawPurgeIcon()` (ui_draw.h), the screen laid out like a preset (picture, value, name). App `SceneArt.purge()`, scene 8. The DinMeter picture is not sent to the phone: a moving icon would be a new icon blob every pass.
 - USB `shot`: the DinMeter screen as RGB565, to check the drawing from the Mac.
 - Checked on the DinMeter (wide) and the phone (cover screen), valve closed and open. Not checked: the portrait rotation, the unfolded phone, the hold by a real finger.
+
+## 2026-12-20 Firmware 0.8.7 + app 0.9.4: the PURGE rattle ran on after the release
+
+- Owner, holding PURGE by finger on the phone: the relay clicks on press and release, the rattle runs on for a couple of seconds.
+- Measured with the hold typed over USB (`phold` / `prel`): the DinMeter buzzer is silent after the release also after a 10 s hold; the phone's looped track stops 0.1-0.3 s after it. So neither player has a tail of its own; what is left is the way finger -> BLE write -> DinMeter -> STATE -> phone. In the owner's 5.3 s hold 18 repeats arrived instead of about 26, so a write with a response often took over 200 ms. The couple of seconds were not reproduced.
+- Change: the app stops its rattle at the finger's release, without waiting for the DinMeter. The repeats and the release are written without a response (the first one of a hold still with one, it starts the pairing); INPUT has WRITE_NR.
+- The app logs the hold under the logcat tag `Purge` (finger down / up, release sent, valve open / closed). USB `ui` has one more field at the end: the buzzer is playing.
+- To confirm by the owner's finger.

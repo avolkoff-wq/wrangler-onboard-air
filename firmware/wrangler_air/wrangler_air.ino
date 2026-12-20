@@ -347,9 +347,9 @@ void benchCommand(String c) {
                   u.aux1, u.k1, u.valve, u.fake, u.state, u.err, (unsigned long)u.adcFails);   // last field: failed ADC2 samples since the last RUN
   } else if (c == "ui") {   // the screen as data (ui_state.h): what the BLE notify will send
     const UiSnapshot u = uiRead();
-    Serial.printf("UI,%lu,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.2f,%.3f,%.2f,%d,%d,%d,%d,%d,%lu,%lu,%d,%d,%d,%d\n", (unsigned long)u.seq, u.screen, u.menuPos,
+    Serial.printf("UI,%lu,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.2f,%.3f,%.2f,%d,%d,%d,%d,%d,%lu,%lu,%d,%d,%d,%d,%d\n", (unsigned long)u.seq, u.screen, u.menuPos,
                   u.preset, u.state, u.err, u.armStage, u.bar, u.est, u.target, u.staticBar, u.aux1, u.k1, u.valve, u.noAir,
-                  u.inBand, u.offTarget, (unsigned long)u.runMs, (unsigned long)u.phaseMs, u.purgeSel, u.purgeOpen, u.purgeSpent, u.purgeLeft);
+                  u.inBand, u.offTarget, (unsigned long)u.runMs, (unsigned long)u.phaseMs, u.purgeSel, u.purgeOpen, u.purgeSpent, u.purgeLeft, M5.Speaker.isPlaying() ? 1 : 0);
   } else if (c == "dl") {   // the screen as drawn: every text with its box, for the bench layout check (tools/bench_auto.py)
     if (!dl::force) { dl::force = true; Serial.println("# dl: recording on, ask again"); return; }
     Serial.printf("DL,%d,%d,%d,%d\n", dl::W, dl::H, dl::nReady, (int)screen);

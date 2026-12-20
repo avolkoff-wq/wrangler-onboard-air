@@ -5,7 +5,7 @@
 //   STATE   7a1f0002-...  read + notify, open: any phone may watch. 36 bytes, little endian (pack() below); bytes 34-35 p0 (0.7.2)
 //   INPUT   7a1f0003-...  write, needs an authenticated encrypted link (a bonded phone): 1 byte,
 //                         1 = left, 2 = right, 3 = press, 4 = medium press, 5 = hold, 6 = back (one level up),
-//                         7 = PURGE held (repeated every 200 ms, input.h phoneHold), 8 = PURGE released (0.8.5),
+//                         7 = PURGE held (repeated every 200 ms, input.h phoneHold), 8 = PURGE released (0.8.5; without a response since 0.8.7),
 //                         9 = send the preset icon again
 //                         SCREEN also carries 'M' blobs: the current menu level as a list (0.7.3)
 //   SCREEN  7a1f0004-...  notify, open: the display list of the current screen (dlist.h), sent in chunks
@@ -113,7 +113,7 @@ inline void begin() {
   server->advertiseOnDisconnect(true);
   NimBLEService* svc = server->createService(SVC_UUID);
   stateCh = svc->createCharacteristic(STATE_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
-  NimBLECharacteristic* in = svc->createCharacteristic(INPUT_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::WRITE_AUTHEN);
+  NimBLECharacteristic* in = svc->createCharacteristic(INPUT_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::WRITE_AUTHEN);
   in->setCallbacks(&inputCb);
   screenCh = svc->createCharacteristic(SCREEN_UUID, NIMBLE_PROPERTY::NOTIFY);
   svc->start();

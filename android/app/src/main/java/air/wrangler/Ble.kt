@@ -102,13 +102,23 @@ class Ble(private val ctx: Context, private val listener: Listener) {
         enqueue { write(g, c, byteArrayOf(code.toByte())) ; pendingInput = code }
     }
 
+    private var purgeAcked = false
     /** PURGE held on the phone: a dead-man signal, repeated by KnobView; the DinMeter shuts the valve 0.8 s after the last one.
      *  Never queued behind other writes (a late "held" must not follow the release) and never resent after pairing. */
     fun purge(held: Boolean) {
         val g = gatt ?: return
         if (!ready || (held && (busy || ops.isNotEmpty()))) return
         val c = g.getService(SVC)?.getCharacteristic(INPUT) ?: return
-        enqueue { write(g, c, byteArrayOf((if (held) PURGE_HELD else PURGE_OFF).toByte())); pendingInput = null }
+        // the first one of a hold waits for the answer (it starts the pairing on a phone that is not bonded), the repeats and
+        // the release go without one: the release must not wait for a round trip (0.9.4, owner: the rattle ran on)
+        val ack = held && !purgeAcked
+        purgeAcked = held
+        if (!held) android.util.Log.i("Purge", "release queued, busy=$busy ops=${ops.size}")
+        enqueue {
+            if (!held) android.util.Log.i("Purge", "release sent")
+            pendingInput = null
+            write(g, c, byteArrayOf((if (held) PURGE_HELD else PURGE_OFF).toByte()), ack)
+        }
     }
 
     // ---------- scan ----------
@@ -219,8 +229,8 @@ class Ble(private val ctx: Context, private val listener: Listener) {
         else { @Suppress("DEPRECATION") d.value = v; @Suppress("DEPRECATION") g.writeDescriptor(d) }
     }
 
-    private fun write(g: BluetoothGatt, c: BluetoothGattCharacteristic, v: ByteArray) {
-        val t = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+    private fun write(g: BluetoothGatt, c: BluetoothGattCharacteristic, v: ByteArray, ack: Boolean = true) {
+        val t = if (ack) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(c, v, t)
         else { @Suppress("DEPRECATION") run { c.writeType = t; c.value = v; g.writeCharacteristic(c) } }
     }
