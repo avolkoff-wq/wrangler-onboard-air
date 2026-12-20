@@ -153,7 +153,7 @@ class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}) : View(ctx)
         r.set(m, top, m + cw, top + ch)
         val clip = android.graphics.Path().apply { addRoundRect(r, 24 * dp, 24 * dp, android.graphics.Path.Direction.CW) }
         c.clipPath(clip); c.translate(m, top)
-        SceneArt.draw(c, if (s.purge && s.state != 8) 7 else s.preset, cw, ch, time = (android.os.SystemClock.uptimeMillis() % 3_600_000L) / 1000f, running = running || tint != null, progress = progress, accent = accent)
+        SceneArt.draw(c, if (s.purge && s.state != 8) PURGE else s.preset, cw, ch, time = (android.os.SystemClock.uptimeMillis() % 3_600_000L) / 1000f, running = running || tint != null, progress = progress, accent = accent, air = s.purgeOpen)
         c.restore()
         p.style = Paint.Style.STROKE; p.strokeWidth = 1 * dp; p.color = 0x1AFFFFFF
         r.set(m, top, m + cw, top + ch); c.drawRoundRect(r, 24 * dp, 24 * dp, p); p.style = Paint.Style.FILL

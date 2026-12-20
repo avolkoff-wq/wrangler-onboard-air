@@ -364,3 +364,10 @@ Owner's rule: every position and screen of the DinMeter is on the phone too, alw
 - Other gaps found on the main screen and closed: PROBE (hose check, state 9) was drawn as idle; CLEAN FILTERS, the CUSTOM wheel count and the engine line while armed were missing.
 - USB: `phold` / `prel` type the phone's hold for the bench; `ui` has four more fields at the end (PURGE selected, open, release first, seconds left).
 - Bench 20.12 over USB: press and hold do nothing on PURGE, `phold` opens the valve output, it closes within 0.8 s of the last repeat and at once on `prel`, no effect off PURGE. App screens checked on the phone.
+
+## 2026-12-20 Firmware 0.8.6 + app 0.9.3: a picture for PURGE
+
+- Owner: PURGE gets its own picture on both screens, a tyre with the air puffing out of it. Closed: a still dim cloud on the DinMeter, a thin wisp on the phone; valve open: the cloud streams.
+- DinMeter `drawPurgeIcon()` (ui_draw.h), the screen laid out like a preset (picture, value, name). App `SceneArt.purge()`, scene 8. The DinMeter picture is not sent to the phone: a moving icon would be a new icon blob every pass.
+- USB `shot`: the DinMeter screen as RGB565, to check the drawing from the Mac.
+- Checked on the DinMeter (wide) and the phone (cover screen), valve closed and open. Not checked: the portrait rotation, the unfolded phone, the hold by a real finger.

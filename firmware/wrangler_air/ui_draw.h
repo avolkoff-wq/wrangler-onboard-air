@@ -334,6 +334,49 @@ void drawPresetIcon(int preset, float ox, float oy, float w) {
   }
 }
 
+// PURGE picture (0.8.6, owner): an off-road tyre and the air puffing out of its valve stem, box w x 0.62 w like the presets.
+// open = the valve is open: the puffs stream and fade; closed: a still, dimmer cloud. Not recorded for the phone (it has
+// its own scene, SceneArt.purge): a moving icon would be a new icon blob every pass.
+void drawPurgeIcon(float ox, float oy, float w, bool open, uint16_t bg) {
+  struct Mute { Mute() { dl::mute++; } ~Mute() { dl::mute--; } } muteIcon;
+  const float s = w / 52.0f, cx = ox + 16.5f * s, cy = oy + 16.2f * s, R = 13.6f * s;
+  auto disc = [&](float x, float y, float r, uint16_t c) { canvas.fillSmoothCircle(lroundf(x), lroundf(y), max(1L, lroundf(r)), c); };
+  auto mix = [&](uint16_t a, uint16_t b, float k) {          // a -> b
+    auto m = [&](int x, int y) { return (int)lroundf(x + (y - x) * k); };
+    return (uint16_t)((m(a >> 11, b >> 11) << 11) | (m((a >> 5) & 63, (b >> 5) & 63) << 5) | m(a & 31, b & 31));
+  };
+  // tread blocks, carcass, sidewall line, rim with five spokes
+  const uint16_t rubber = rgb(88, 90, 98), side = rgb(58, 60, 67), rim = rgb(205, 208, 214), dark = rgb(22, 23, 27);
+  for (int k = 0; k < 18; k++) {
+    const float a = k * 20 * DEG_TO_RAD, da = 6.2f * DEG_TO_RAD, r0 = R * 0.9f, r1 = R * 1.13f;
+    const float q[][2] = { {cx + r0 * cosf(a - da), cy + r0 * sinf(a - da)}, {cx + r1 * cosf(a - da), cy + r1 * sinf(a - da)},
+                           {cx + r1 * cosf(a + da), cy + r1 * sinf(a + da)}, {cx + r0 * cosf(a + da), cy + r0 * sinf(a + da)} };
+    canvas.fillTriangle(q[0][0], q[0][1], q[1][0], q[1][1], q[2][0], q[2][1], rubber);
+    canvas.fillTriangle(q[0][0], q[0][1], q[2][0], q[2][1], q[3][0], q[3][1], rubber);
+  }
+  disc(cx, cy, R, rubber); disc(cx, cy, R * 0.9f, side); disc(cx, cy, R * 0.62f, rim); disc(cx, cy, R * 0.53f, dark);
+  for (int k = 0; k < 5; k++) {
+    const float a = (k * 72 - 90) * DEG_TO_RAD;
+    canvas.drawWideLine(lroundf(cx), lroundf(cy), lroundf(cx + R * 0.54f * cosf(a)), lroundf(cy + R * 0.54f * sinf(a)), max(1.2f, 1.15f * s), rim);
+  }
+  disc(cx, cy, R * 0.17f, rim); disc(cx, cy, R * 0.08f, dark);
+  // the valve stem on the rim, pointing at the cloud
+  const float vx = cx + R * 0.6f, vy = cy - R * 0.16f, ex = cx + R * 1.22f, ey = cy - R * 0.3f;
+  canvas.drawWideLine(lroundf(vx), lroundf(vy), lroundf(ex), lroundf(ey), max(1.0f, 0.9f * s), rgb(255, 190, 60));
+  // the air: puffs from the stem to the right and up, growing and thinning out; the oldest first
+  constexpr int N = 7;
+  const float t = open ? (millis() % 1400) / 1400.0f : 0.35f;
+  const uint16_t air = open ? rgb(235, 246, 255) : rgb(150, 158, 170);
+  for (int j = N - 1; j >= 0; j--) {
+    const float ph = (j + fmodf(t * N, 1.0f)) / N;           // 0 at the stem .. 1 gone
+    const int id = (j - (int)(t * N) + 4 * N) % N;           // the same puff keeps its shape on the way
+    const float x = ex + (1.5f + 17.5f * ph) * s, y = ey - (6.0f * ph - 2.2f * sinf(id * 2.4f) * ph) * s, r = (1.1f + 4.6f * ph) * s;
+    const uint16_t c = mix(air, bg, 0.08f + 0.85f * ph * ph), sh = mix(c, bg, 0.3f);
+    disc(x + r * 0.25f, y + r * 0.45f, r * 0.85f, sh);       // a shaded belly, then three lobes
+    disc(x - r * 0.6f, y + r * 0.1f, r * 0.62f, c); disc(x + r * 0.65f, y - r * 0.05f, r * 0.66f, c); disc(x, y - r * 0.35f, r * 0.8f, c);
+  }
+}
+
 void textAt(const String& t, int x, int y, Font f, uint16_t c, textdatum_t d, Font alt = nullptr, int maxW = 0) {
   canvas.setFont(f);
   if (alt && maxW && canvas.textWidth(t) > maxW) canvas.setFont(alt);

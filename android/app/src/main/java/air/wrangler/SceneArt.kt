@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -46,12 +47,13 @@ object SceneArt {
     // amber marker blinks once a second and an arc round each tyre fills with the progress. td = seconds of driving.
     private var td = 0f; private var lastT = 0f; private var moving = 1f
     private var runProg = -1f; private var runCol = 0
-    fun draw(c: Canvas, preset: Int, w: Float, h: Float, dim: Boolean = false, time: Float = 0f, running: Boolean = false, progress: Float = -1f, accent: Int = 0) {
+    fun draw(c: Canvas, preset: Int, w: Float, h: Float, dim: Boolean = false, time: Float = 0f, running: Boolean = false, progress: Float = -1f, accent: Int = 0, air: Boolean = false) {
         val dt = (time - lastT).coerceIn(0f, 0.1f); lastT = time
         moving += ((if (running) 0f else 1f) - moving).coerceIn(-dt / 0.6f, dt / 0.6f)
         td += dt * moving
         runProg = if (running) progress else -1f; runCol = accent
         t = time
+        flow += ((if (air) 1f else 0f) - flow).coerceIn(-dt / 0.5f, dt / 0.15f); ta += dt * (0.18f + 0.82f * flow)
         kw = min(w, h / 0.62f)   // the Jeep's frame: a card wider than 0.62 (the unfolded Fold) keeps the car to its height
         cx = w / 2
         c.save(); c.clipRect(0f, 0f, w, h)
@@ -63,6 +65,7 @@ object SceneArt {
             4 -> rock(c, w, h)
             5 -> sand(c, w, h)
             6 -> recovery(c, w, h)
+            8 -> purge(c, w, h)
             else -> custom(c, w, h)
         }
         p.color = Color.BLACK; p.shader = RadialGradient(w / 2, h * 0.45f, w * 0.75f, Color.TRANSPARENT, 0x40000000, Shader.TileMode.CLAMP)
@@ -469,6 +472,81 @@ object SceneArt {
             r.set(-w * 0.025f, -h * 0.42f, w * 0.025f, 0f); p.color = 0xFFFF7A1A.toInt(); c.drawRoundRect(r, w * 0.01f, w * 0.01f, p)
             p.color = 0x55000000; var yy = -h * 0.38f; while (yy < -h * 0.03f) { c.drawRect(-w * 0.015f, yy, w * 0.015f, yy + h * 0.012f, p); yy += h * 0.05f }
             c.restore()
+        }
+    }
+
+    // PURGE (owner): a big off-road tyre, close, and the air billowing out of its valve stem. Closed: a thin lazy wisp;
+    // open: the full stream. flow eases between the two, ta = seconds of streaming.
+    private var flow = 0f; private var ta = 0f
+    private fun purge(c: Canvas, w: Float, h: Float) {
+        sky(c, w, h, 0xFF262A33.toInt(), 0xFF0C0E12.toInt())
+        val floor = h * 0.93f
+        p.color = Color.BLACK; p.shader = LinearGradient(0f, floor, 0f, h, 0xFF1C1F25.toInt(), 0xFF090A0C.toInt(), Shader.TileMode.CLAMP); c.drawRect(0f, floor, w, h, p); p.shader = null
+        val rr = h * 0.385f; val x = cx - kw * 0.19f; val y = floor - rr * 1.07f
+        // soft light behind the cloud, so the air reads against the dark
+        p.color = Color.BLACK; p.shader = RadialGradient(x + rr * 2f, y - rr * 0.3f, rr * 2.2f, if (flow > 0.5f) 0x3064D2FF else 0x1AFFFFFF, Color.TRANSPARENT, Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, h, p); p.shader = null
+        p.color = 0x90000000.toInt(); p.maskFilter = BlurMaskFilter(h * 0.025f, BlurMaskFilter.Blur.NORMAL)
+        r.set(x - rr * 0.9f, floor - h * 0.015f, x + rr * 0.9f, floor + h * 0.03f); c.drawOval(r, p); p.maskFilter = null
+        // tread blocks
+        for (k in 0 until 26) {
+            c.save(); c.rotate(k * 360f / 26, x, y)
+            p.color = if (k % 2 == 0) 0xFF2B2D31.toInt() else 0xFF232528.toInt()
+            r.set(x - rr * 0.088f, y - rr * 1.07f, x + rr * 0.088f, y - rr * 0.9f); c.drawRoundRect(r, rr * 0.02f, rr * 0.02f, p)
+            c.restore()
+        }
+        // carcass and sidewall, lit from the upper right
+        p.color = Color.BLACK; p.shader = RadialGradient(x + rr * 0.35f, y - rr * 0.45f, rr * 1.5f, 0xFF44474D.toInt(), 0xFF141517.toInt(), Shader.TileMode.CLAMP)
+        c.drawCircle(x, y, rr * 0.985f, p); p.shader = null
+        for (k in 0 until 26) {   // side biters
+            c.save(); c.rotate((k + 0.5f) * 360f / 26, x, y); p.color = 0x55000000
+            r.set(x - rr * 0.018f, y - rr * 0.985f, x + rr * 0.018f, y - rr * 0.84f); c.drawRect(r, p); c.restore()
+        }
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = rr * 0.012f; p.color = 0x40FFFFFF; c.drawCircle(x, y, rr * 0.81f, p)
+        p.color = 0x66000000; c.drawCircle(x, y, rr * 0.79f, p)
+        p.style = Paint.Style.FILL
+        // rim: ring with bolts, dark well, five double spokes, hub
+        p.color = Color.BLACK; p.shader = LinearGradient(x, y - rr * 0.63f, x, y + rr * 0.63f, 0xFFB9BDC4.toInt(), 0xFF5A5E66.toInt(), Shader.TileMode.CLAMP); c.drawCircle(x, y, rr * 0.63f, p); p.shader = null
+        p.color = 0xFF3A3D43.toInt(); for (k in 0 until 20) { val a = k * 2 * PI / 20; c.drawCircle(x + (rr * 0.585f * cos(a)).toFloat(), y + (rr * 0.585f * sin(a)).toFloat(), rr * 0.018f, p) }
+        p.color = 0xFF101114.toInt(); c.drawCircle(x, y, rr * 0.54f, p)
+        for (k in 0 until 5) {
+            c.save(); c.rotate(k * 72f, x, y)
+            p.color = Color.BLACK; p.shader = LinearGradient(x, y - rr * 0.56f, x, y, 0xFFC4C8CE.toInt(), 0xFF70747C.toInt(), Shader.TileMode.CLAMP)
+            path.reset(); path.moveTo(x - rr * 0.13f, y - rr * 0.555f); path.lineTo(x + rr * 0.13f, y - rr * 0.555f); path.lineTo(x + rr * 0.07f, y); path.lineTo(x - rr * 0.07f, y); path.close(); c.drawPath(path, p); p.shader = null
+            p.color = 0xFF1A1B1F.toInt(); path.reset(); path.moveTo(x - rr * 0.05f, y - rr * 0.5f); path.lineTo(x + rr * 0.05f, y - rr * 0.5f); path.lineTo(x, y - rr * 0.22f); path.close(); c.drawPath(path, p)
+            c.restore()
+        }
+        p.color = 0xFF8D9199.toInt(); c.drawCircle(x, y, rr * 0.17f, p); p.color = 0xFF1A1B1F.toInt(); c.drawCircle(x, y, rr * 0.11f, p)
+        // the valve stem: rubber foot on the rim, brass, pointing at the cloud
+        val sx = x + rr * 0.58f; val sy = y - rr * 0.17f; val ex = x + rr * 0.92f; val ey = y - rr * 0.27f
+        p.strokeCap = Paint.Cap.ROUND; p.style = Paint.Style.STROKE
+        p.strokeWidth = rr * 0.085f; p.color = 0xFF0E0F11.toInt(); c.drawLine(sx, sy, sx + (ex - sx) * 0.4f, sy + (ey - sy) * 0.4f, p)
+        p.strokeWidth = rr * 0.05f; p.color = 0xFFD9A441.toInt(); c.drawLine(sx + (ex - sx) * 0.35f, sy + (ey - sy) * 0.35f, ex, ey, p)
+        // the jet: fast streaks fanning out of the stem, only with the valve open
+        if (flow > 0.02f) for (k in 0 until 9) {
+            val u = (ta * 3.1f + k * 0.37f) % 1f; val a = Math.toRadians(-16.0 + (k - 4) * 3.2)
+            val d0 = rr * (0.06f + 0.9f * u); val d1 = d0 + rr * 0.22f
+            p.strokeWidth = rr * 0.014f; p.color = ((150 * flow * (1 - u)).toInt() shl 24) or 0xFFFFFF
+            c.drawLine(ex + (d0 * cos(a)).toFloat(), ey + (d0 * sin(a)).toFloat(), ex + (d1 * cos(a)).toFloat(), ey + (d1 * sin(a)).toFloat(), p)
+        }
+        p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT
+        // the cloud: puffs of five lobes, born at the stem, growing, curling up and thinning out; the oldest behind
+        val n = 16; val life = 2.2f; val head = ta / life * n
+        for (j in n - 1 downTo 0) {
+            val ph = (j + (head - floor(head))) / n; val id = floor(head).toInt() - j
+            fun rnd(q: Int): Float { val v = sin(id * 12.9898f + q * 78.233f) * 43758.547f; return v - floor(v) }
+            val ease = 1 - (1 - ph) * (1 - ph)
+            val dist = rr * (0.08f + (1.15f + 1.0f * flow) * ease)
+            val px = ex + dist; val py = ey - rr * (0.28f * ease + 0.5f * ph * ph) + rr * 0.55f * (rnd(1) - 0.5f) * ph
+            val size = rr * (0.05f + (0.2f + 0.26f * flow) * ease) * (0.8f + 0.4f * rnd(2))
+            val alpha = (0.34f + 0.5f * flow) * (1 - ph) * min(1f, ph * 8f + 0.35f)
+            for (q in 0 until 5) {
+                val a = q * 2 * PI / 5 + rnd(3) * 6.28 + ta * 0.5 * (rnd(4) - 0.5f)
+                val lx = px + (size * 0.55f * cos(a)).toFloat(); val ly = py + (size * 0.5f * sin(a)).toFloat(); val lr = size * (0.6f + 0.35f * rnd(5 + q))
+                val lit = if (sin(a) < 0) 0xF4FAFF else 0xB4C4D4      // top lobes in the light, the belly shaded
+                p.color = Color.BLACK; p.shader = RadialGradient(lx, ly, lr, intArrayOf(((255 * alpha * 0.75f).toInt() shl 24) or lit, ((255 * alpha * 0.45f).toInt() shl 24) or lit, lit), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+                c.drawCircle(lx, ly, lr, p); p.shader = null
+            }
         }
     }
 

@@ -292,7 +292,7 @@ void benchCommand(String c) {
   c.trim(); c.toLowerCase();
   if (!c.length()) return;
   if (c == "help") {
-    Serial.println("# commands: status | log | runs | run <id> | clear | pulse k1 | pulse valve | k1 on|off | valve on|off | fake <bar>|off | io | ui | dl | presets | press | mid | hold | left | right | phold | prel | help");
+    Serial.println("# commands: status | log | runs | run <id> | clear | pulse k1 | pulse valve | k1 on|off | valve on|off | fake <bar>|off | io | ui | dl | presets | press | mid | hold | left | right | phold | prel | shot | help");
     Serial.println("# k1 / valve on: held up to 30 s, never both; fake: the sensor reads the typed pressure (FAKE tag), off at power-up");
   } else if (c == "status") {
     Serial.printf("# fw %s  preset %s  target %.2f bar  sensor %.3f bar (%.3f V)%s  state %d err %d\n", FW_VERSION,
@@ -361,6 +361,14 @@ void benchCommand(String c) {
     }
   } else if (c == "press" || c == "mid" || c == "hold" || c == "left" || c == "right") {   // the phone path, typed: same queue as the knob (mid = the 1 s press, 0.8.0)
     input::send(c == "left" ? -1 : c == "right" ? 1 : 0, c == "press" ? input::Btn::SHORT : c == "mid" ? input::Btn::MID : c == "hold" ? input::Btn::LONG : input::Btn::NONE, input::Src::USB);
+  } else if (c == "shot") {   // the screen as it is, for the bench: "SHOT,w,h" and w x h RGB565 pixels, high byte first
+    Serial.printf("SHOT,%d,%d\n", canvas.width(), canvas.height());
+    for (int y = 0; y < canvas.height(); y++) {
+      uint8_t row[480]; const int w = min((int)canvas.width(), 240);
+      for (int x = 0; x < w; x++) { const uint16_t v = canvas.readPixel(x, y); row[2 * x] = v >> 8; row[2 * x + 1] = v & 0xFF; }
+      Serial.write(row, 2 * w);
+    }
+    Serial.println();
   } else if (c == "phold" || c == "prel") {   // PURGE held / released on the phone, typed: "phold" counts for PURGE_PHONE_MS
     input::phoneHold(c == "phold");
   } else if (c == "k1 on" || c == "valve on") {
