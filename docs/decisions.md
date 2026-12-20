@@ -347,3 +347,10 @@ Owner's request. With the valve fitted the main screen has one more position aft
 - Implemented as an OUTPUT TEST valve pulse capped at 60 s per hold (`PURGE_MAX_MS`), so the existing interlocks apply: compressor forced off, refused during a run, closed by a sensor fault, idle VALVE / PUMP checks paused.
 - No target and no measurement: with the hoses on the wheels a long hold deflates the tyres. That is the owner's call; the 60 s cap only limits one hold.
 
+## 2026-12-20 Firmware 0.8.4 flashed over USB, release v0.8.4
+
+- Desk tests ok, `pio run` ok, release v0.8.4 published (app 0.9.1 unchanged).
+- DinMeter was on 0.8.2. Flashed over USB-C with esptool: `boot_app0.bin` at 0xe000 + `wrangler_air.bin` at 0x10000. The 0xe000 part matters after a Wi-Fi update: the block may be running from the second app partition, and the app at 0x10000 alone would then not start.
+- After the flash: fw 0.8.4, tyre 285/70R17, presets, calibration, hours and 2 BT bonds kept.
+- Relays commanded over USB, K1 5 x and VALVE 5 x: every `io` line shows the right output on, fault=0.
+- AUX1 jumps 7.2-9.3 V between readings on this bench, cause not found yet. Not checked on the block: PURGE, HOSE CHECK, RUN CHECK.
