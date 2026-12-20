@@ -378,4 +378,5 @@ Owner's rule: every position and screen of the DinMeter is on the phone too, alw
 - Measured with the hold typed over USB (`phold` / `prel`): the DinMeter buzzer is silent after the release also after a 10 s hold; the phone's looped track stops 0.1-0.3 s after it. So neither player has a tail of its own; what is left is the way finger -> BLE write -> DinMeter -> STATE -> phone. In the owner's 5.3 s hold 18 repeats arrived instead of about 26, so a write with a response often took over 200 ms. The couple of seconds were not reproduced.
 - Change: the app stops its rattle at the finger's release, without waiting for the DinMeter. The repeats and the release are written without a response (the first one of a hold still with one, it starts the pairing); INPUT has WRITE_NR.
 - The app logs the hold under the logcat tag `Purge` (finger down / up, release sent, valve open / closed). USB `ui` has one more field at the end: the buzzer is playing.
-- To confirm by the owner's finger.
+- Confirmed by the owner: the sound stops at once. App log of that hold (0.9 s): valve open 0.16 s after the finger, release sent at once, valve closed on the phone 0.18 s after the finger went up. A long hold by finger is not in the log.
+- Release v0.8.7 with app 0.9.4; 0.8.5 and 0.8.6 were bench steps without a release.
