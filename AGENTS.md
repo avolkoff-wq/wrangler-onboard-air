@@ -17,8 +17,9 @@ If a rule blocks the task, stop and ask the owner. Do not work around it.
 
 ## 2. Binary releases
 
-One release per firmware version. Tag = `v<FW_VERSION>` from `firmware/wrangler_air/config.h`.
-The APK version (`versionName` in `android/app/build.gradle.kts`) goes in the title.
+One release per build of all three programs. Since 1.0.0 the main unit, the remote and the app carry one version
+number (`FW_VERSION`, `RFW_VERSION`, `versionName`; `tools/check_links.py` enforces it). Tag = `v<number>`, title
+"Wrangler Air <number>".
 
 Assets always keep these exact names, so the links
 `https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/<name>`
@@ -31,21 +32,16 @@ in the READMEs keep working:
 | `WranglerAir.apk` | Android app, signed with the Mac debug key (build only on the Mac) |
 | `wrangler_remote.bin` | the remote (second DinMeter), app only, flash at 0x10000 |
 
-New firmware version (commit and push the source first, then):
+New version (commit and push the source first, then):
 
 ```
-gh release create v0.8.4 --target main --title "Firmware 0.8.4 + app 0.9.1" \
+gh release create v1.0.0 --target main --title "Wrangler Air 1.0.0" \
   --notes "what changed" \
-  firmware/bin/wrangler_air_full.bin firmware/bin/wrangler_air.bin android/bin/WranglerAir.apk
+  firmware/bin/wrangler_air_full.bin firmware/bin/wrangler_air.bin firmware/bin/wrangler_remote.bin android/bin/WranglerAir.apk
 ```
 
-Only the APK changed, same firmware: replace the asset in the latest release:
-
-```
-gh release upload v0.8.3 android/bin/WranglerAir.apk --clobber
-```
-
-then edit that release's title and notes to the new app version.
+A change in only one of the three still gets a new number for all three and a new release with all four assets
+(the number names the build). Releases before 1.0.0 are kept, titled "Archive: ..." and marked pre-release.
 
 Never delete or re-tag an existing release unless the owner asks.
 
