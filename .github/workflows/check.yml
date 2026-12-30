@@ -1,0 +1,15 @@
+# On every push and pull request: do the main unit, the remote and the app still fit together (docs/links.md),
+# and do the desk tests of the run logic and of the remote protocol pass. No hardware, no PlatformIO build.
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Links between the three programs
+        run: python3 tools/check_links.py
+      - name: Desk test, main unit
+        run: sh firmware/test/run.sh
+      - name: Desk test, remote protocol
+        run: sh firmware/remote/test/run.sh

@@ -29,6 +29,7 @@ in the READMEs keep working:
 | `wrangler_air_full.bin` | bootloader + partitions + app, flash at 0x0 |
 | `wrangler_air.bin` | app only, OTA / flash at 0x10000 |
 | `WranglerAir.apk` | Android app, signed with the Mac debug key (build only on the Mac) |
+| `wrangler_remote.bin` | the remote (second DinMeter), app only, flash at 0x10000 |
 
 New firmware version (commit and push the source first, then):
 
@@ -69,7 +70,15 @@ Never delete or re-tag an existing release unless the owner asks.
 - If `git user.name` / `user.email` is not set, do not invent one; ask the owner or use the
   identity your tool provides.
 
-## 5. Docs
+## 5. Three programs, one system
 
-- Keep the existing language of each file (most docs are Russian, `docs/decisions.md` is English).
+The main unit (`firmware/wrangler_air`), the remote (`firmware/remote`) and the phone app (`android`) share a
+Bluetooth protocol, some code and some copies. Before changing one of them read `docs/links.md`: it lists what the
+change touches in the other two. `tools/check_links.py` checks it; it runs in the pre-commit hook
+(`git config core.hooksPath .githooks` once per clone) and on GitHub on every push. Do not bypass it (`--no-verify`):
+fix the other program, or say why not. Bumping a version means updating the "Current set" line in `docs/links.md`.
+
+## 6. Docs
+
+- Keep the existing language of each file (most docs are Russian, `docs/decisions.md` too).
 - When a release changes how to flash or install, update `firmware/README.md` / `android/README.md`.
