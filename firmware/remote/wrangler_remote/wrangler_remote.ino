@@ -39,7 +39,8 @@ void saveSettings() { Preferences p; p.begin("remote", false); p.putBool("flip",
 
 bool wide = true;    // follows the main unit's frame: WIDE 240 x 135 or PORTRAIT 135 x 240
 void applyRotation() {
-  M5.Display.setRotation(wide ? (flip ? 3 : 1) : (flip ? 2 : 0));
+  // owner 30.12: the remote is held with the knob at the bottom, so its portrait is the 180 one; FLIP turns either way
+  M5.Display.setRotation(wide ? (flip ? 3 : 1) : (flip ? 0 : 2));
   canvas.deleteSprite();
   canvas.createSprite(M5.Display.width(), M5.Display.height());
 }
