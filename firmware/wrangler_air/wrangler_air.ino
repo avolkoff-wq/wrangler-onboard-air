@@ -42,6 +42,7 @@
 //
 // UI: drawing helpers in ui_draw.h, screens in ui_screens.h (header-only).
 
+#include <esp_mac.h>
 #include "suv_bitmap.h"
 #include <esp_task_wdt.h>
 #include <esp_ota_ops.h>
@@ -292,8 +293,11 @@ void benchCommand(String c) {
   c.trim(); c.toLowerCase();
   if (!c.length()) return;
   if (c == "help") {
-    Serial.println("# commands: status | log | runs | run <id> | clear | pulse k1 | pulse valve | k1 on|off | valve on|off | fake <bar>|off | io | ui | dl | presets | press | mid | hold | left | right | phold | prel | shot | help");
+    Serial.println("# commands: status | log | runs | run <id> | clear | pulse k1 | pulse valve | k1 on|off | valve on|off | fake <bar>|off | io | ui | dl | presets | press | mid | hold | left | right | phold | prel | shot | id | help");
     Serial.println("# k1 / valve on: held up to 30 s, never both; fake: the sensor reads the typed pressure (FAKE tag), off at power-up");
+  } else if (c == "id") {   // 0.8.8: two DinMeters on one computer (this one and the hand remote): which port is which
+    uint8_t m[6]; esp_read_mac(m, ESP_MAC_BT);
+    Serial.printf("# Wrangler Air %s  role=MAIN  bt=%02x:%02x:%02x:%02x:%02x:%02x\n", FW_VERSION, m[0], m[1], m[2], m[3], m[4], m[5]);
   } else if (c == "status") {
     Serial.printf("# fw %s  preset %s  target %.2f bar  sensor %.3f bar (%.3f V)%s  state %d err %d\n", FW_VERSION,
                   PRESETS[settings.preset].name, settings.target, sensor.bar(settings.calA, settings.calB), sensor.vG1() * DIVIDER,
@@ -909,15 +913,16 @@ void loop() {
       if (screen != Screen::OTA && settings.bt) ble::begin();          // BLE back after the Wi-Fi session
       break;
 
-    case Screen::BT:   // menu BLUETOOTH: [x] BT ON / PAIR / FORGET ALL / BACK
-      if (steps) btPos = ((btPos + steps) % 4 + 4) % 4;
+    case Screen::BT:   // menu BLUETOOTH: [x] BT ON / PAIR A PHONE / BIND REMOTE / FORGET ALL / BACK
+      if (steps) btPos = ((btPos + steps) % BT_ROWS + BT_ROWS) % BT_ROWS;
       if (b == input::Btn::LONG) { ble::pairStop(); screen = Screen::MENU; }
       if (b == input::Btn::SHORT) {
         if (ble::pairing()) ble::pairStop();                           // any press closes the PIN window
         else switch (btPos) {
           case 0: settings.bt = !settings.bt; settings.save(); if (settings.bt) ble::begin(); else ble::end(); break;
-          case 1: if (!ble::pairStart()) beep(3); break;               // BT off or 3 phones bonded already
-          case 2:                                                      // two presses within 3 s, like RESET LEARNING
+          case 1: if (!ble::pairStart()) beep(3); break;               // BT off or 3 devices bonded already
+          case 2: if (!ble::pairStart(true)) beep(3); break;           // 0.8.8: the hand remote, fixed key, no PIN to type
+          case 3:                                                      // two presses within 3 s, like RESET LEARNING
             if (!ble::on) beep(3);
             else if (btForgetArm && millis() - btForgetArm < 3000) { ble::forgetAll(); btForgetArm = 0; beep(); }
             else btForgetArm = millis();

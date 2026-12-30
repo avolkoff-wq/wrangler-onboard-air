@@ -12,6 +12,9 @@
 //                         [frame id, chunk index, chunk count] + up to MTU - 6 bytes; the phone joins them by frame id
 // Pairing: passkey entry, the DinMeter is display-only. Menu BLUETOOTH > PAIR shows a random 6-digit PIN for 60 s.
 // Outside that window the passkey is random and never shown, so no new phone can bond. Up to 3 bonds (NimBLE default).
+// 0.8.8: BLUETOOTH > BIND REMOTE opens the same 60 s window with the fixed REMOTE_BIND_KEY (config.h), which the hand
+// remote (firmware/remote, a second DinMeter) types by itself: nothing to read or enter. The remote is a client like the
+// phone, same STATE / INPUT / SCREEN. Advertising goes on after a connect, so a phone and the remote can be on together.
 // NimBLE callbacks run in the BLE host task: they only set flags, read the snapshot under its mutex and write the input
 // queue. Logging and NimBLE calls from the menu happen in loop() (update()).
 #pragma once
@@ -39,6 +42,7 @@ inline volatile bool screenNow = false;   // a phone connected: send the screen 
 inline size_t (*menuSource)(uint8_t*, size_t) = nullptr;   // the menu as a list for the phone (ui_screens.h menuBlob)
 inline volatile bool iconReset = false;   // the phone asked for the icons again (INPUT 9), or a new phone
 inline uint32_t pin = 0, pairUntil = 0;
+inline bool pairRemote = false;           // the open window is BIND REMOTE (fixed key), not PAIR A PHONE (random PIN on the screen)
 // set in the host task, logged in loop()
 inline volatile bool evConn = false, evDisc = false, evPaired = false, evDenied = false;
 inline volatile uint32_t inputs = 0;      // accepted phone inputs, for `status`
@@ -129,11 +133,12 @@ inline void end() {
   NimBLEDevice::deinit(true);
   wlog::ev("BT", wlog::kv("on", String(0)));
 }
-// menu PAIR: false = three phones are bonded already (FORGET ALL first)
-inline bool pairStart() {
+// menu PAIR / BIND REMOTE: false = three devices are bonded already (FORGET ALL first)
+inline bool pairStart(bool remote = false) {
   if (!on || NimBLEDevice::getNumBonds() >= 3) return false;
-  pin = 100000 + esp_random() % 900000; pairUntil = millis() + PAIR_MS; if (!pairUntil) pairUntil = 1;
-  wlog::ev("BT_PAIR", "window=60;");
+  pairRemote = remote;
+  pin = remote ? REMOTE_BIND_KEY : 100000 + esp_random() % 900000; pairUntil = millis() + PAIR_MS; if (!pairUntil) pairUntil = 1;
+  wlog::ev("BT_PAIR", String("window=60;") + wlog::kv("remote", String(remote ? 1 : 0)));
   return true;
 }
 inline void pairStop() { pairUntil = 0; }
@@ -203,7 +208,10 @@ inline void update(const UiSnapshot& u) {
   dl::on = dl::force || (on && connected() > 0);
   if (!on) return;
   sendScreen();
-  if (evConn)   { evConn = false;   wlog::ev("BT_CONNECT", wlog::kv("n", String(connected()))); }
+  if (evConn)   {
+    evConn = false;   wlog::ev("BT_CONNECT", wlog::kv("n", String(connected())));
+    if (connected() < 3) NimBLEDevice::startAdvertising();   // 0.8.8: a connect stops the advertising; start it again for the next device (phone + remote)
+  }
   if (evDisc)   { evDisc = false;   wlog::ev("BT_DISCONNECT", wlog::kv("n", String(connected())) + wlog::kv("reason", String((int)discReason, HEX))); }
   if (evPaired) { evPaired = false; wlog::ev("BT_PAIRED", wlog::kv("bonds", String(NimBLEDevice::getNumBonds())) + wlog::kv("auth", String((int)authInfo, HEX))); }
   if (evDenied) { evDenied = false; wlog::ev("BT_DENIED", wlog::kv("auth", String((int)authInfo, HEX))); }

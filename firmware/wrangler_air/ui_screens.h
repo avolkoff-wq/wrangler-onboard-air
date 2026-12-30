@@ -487,23 +487,28 @@ void drawMenu() {
 }
 
 // ---------- menu BLUETOOTH ----------
+constexpr int BT_ROWS = 5;   // BT ON, PAIR A PHONE, BIND REMOTE, FORGET ALL, BACK
 void drawBt() {
   dlClear(TFT_BLACK);
-  if (ble::pairing()) {   // the PIN the phone asks for, with the seconds left
+  if (ble::pairing()) {   // the PIN the phone asks for, with the seconds left; the remote needs no PIN (0.8.8)
     drawHint("press: cancel");
-    drawLines({ {"TYPE ON THE PHONE", F_TEXT, TFT_WHITE, F_SMALL}, {String(ble::pin), F_LARGE, TFT_YELLOW},
-                {String(ble::pairLeftMs() / 1000) + " s", F_TEXT, C_LGREY} }, 0, hintTop);
+    if (ble::pairRemote)
+      drawLines({ {"BIND REMOTE", F_MID, TFT_YELLOW, F_TEXT}, {"SWITCH THE REMOTE ON", F_TEXT, TFT_WHITE, F_SMALL},
+                  {String(ble::pairLeftMs() / 1000) + " s", F_TEXT, C_LGREY} }, 0, hintTop);
+    else
+      drawLines({ {"TYPE ON THE PHONE", F_TEXT, TFT_WHITE, F_SMALL}, {String(ble::pin), F_LARGE, TFT_YELLOW},
+                  {String(ble::pairLeftMs() / 1000) + " s", F_TEXT, C_LGREY} }, 0, hintTop);
     push(); return;
   }
   const int ht = drawHint("press: select  hold: back  turn: scroll");
-  const int rowH = portrait() ? 28 : 23;
-  for (int i = 0; i < 4; i++) {
+  const int rowH = portrait() ? 28 : 23;   // five rows since 0.8.8 (BIND REMOTE): 2 + 5 x 23 = 117, the hint starts at 117
+  for (int i = 0; i < BT_ROWS; i++) {
     const int y = 2 + rowH / 2 + i * rowH;
     if (i == btPos) dlFillRRect(3, y - 10, W() - 6, 20, 4, TFT_DARKGREEN);
-    String t = i == 0 ? String(settings.bt ? "[x] " : "[ ] ") + "BT ON" : i == 1 ? "PAIR A PHONE"
-             : i == 2 ? (btForgetArm && millis() - btForgetArm < 3000 ? "PRESS AGAIN" : "FORGET ALL") : "BACK";
+    String t = i == 0 ? String(settings.bt ? "[x] " : "[ ] ") + "BT ON" : i == 1 ? "PAIR A PHONE" : i == 2 ? "BIND REMOTE"
+             : i == 3 ? (btForgetArm && millis() - btForgetArm < 3000 ? "PRESS AGAIN" : "FORGET ALL") : "BACK";
     rowFont(t, W() - 14);
-    canvas.setTextColor(i && i < 3 && !ble::on ? C_GREY : TFT_WHITE); canvas.setTextDatum(middle_left);
+    canvas.setTextColor(i && i < 4 && !ble::on ? C_GREY : TFT_WHITE); canvas.setTextDatum(middle_left);
     dlString(t, 8, y);
     if (i == 0 && ble::on) {   // 0.7.7, bench: "[x] BT ON  2 PAIRED, 1 ON LINE" was 255 px on the 240 px screen. Paired / connected at the right, small
       canvas.setFont(&fonts::Font2); canvas.setTextColor(C_LGREY); canvas.setTextDatum(middle_right);
