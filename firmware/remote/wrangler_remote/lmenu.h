@@ -215,7 +215,7 @@ inline void remotePic(float ox, float oy, float s, uint16_t c, int waves, float 
   g.fillSmoothCircle(lroundf(X(19)), lroundf(Y(42)), lroundf(8 * k), CARD);
   g.fillSmoothCircle(lroundf(X(19)), lroundf(Y(42)), lroundf(5 * k), c);
   for (int i = 0; i < waves; i++) {   // three arcs, the lit one runs outwards
-    const float r = (14 + 9 * i) * k;
+    const float r = (13 + 7 * i) * k;
     const float lit = 1 - fabsf(fmodf(phase - i / 3.0f + 1, 1.0f) - 0.33f) * 2.2f;
     const uint8_t v = (uint8_t)constrain(70 + 185 * lit, 70.0f, 255.0f);
     const uint16_t wc = g.color565(v * ((c >> 11) & 31) / 31, v * ((c >> 5) & 63) / 63, v * (c & 31) / 31);
@@ -248,8 +248,8 @@ inline void waitScreen(bool wide, Wait w, const String& hint, bool hintWarn, uin
       textAt("BLUETOOTH >", tx, card.y + 56, &fonts::FreeSansBold9pt7b, TFT_WHITE, top_right);
       textAt("BIND REMOTE", tx, card.y + 76, &fonts::FreeSansBold9pt7b, TFT_WHITE, top_right);
     } else {
-      textAt("WRANGLER AIR", tx, card.y + 22, &fonts::Font2, grey, top_right);
-      textAt(title, tx, card.y + 42, &fonts::FreeSansBold12pt7b, w == Wait::LOST ? orange : (uint16_t)TFT_WHITE, top_right);
+      textAt("WRANGLER AIR", tx, card.y + 30, &fonts::Font2, grey, top_right);
+      textAt(title, tx, card.y + 50, &fonts::FreeSansBold12pt7b, w == Wait::LOST ? orange : (uint16_t)TFT_WHITE, top_right);
     }
     g.setFont(&fonts::Font2);
     textAt(hint, hintR.x + hintR.w / 2, hintR.y + hintR.h / 2, &fonts::Font2, hintWarn ? orange : grey, middle_center);
