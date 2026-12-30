@@ -15,6 +15,10 @@ struct R { int x, y, w, h; };
 
 inline fx::Tweener tw;
 inline fx::Frame F;
+inline bool wasPress = false;
+// the big card squeezed while the knob is down (main ui_carousel.h car::cards): what is on it is laid out for its slot s
+// and mapped into the smaller box r (main dlist.h xfSet)
+struct Xf { bool on = false; float sx, sy, sw, sh, rx, ry, rw, rh; } xf;
 
 inline R slot(bool wide, int k, int n) {   // k = 0 the chosen card, 1.. the next ones, n - 1 the one before
   if (wide) {
@@ -36,6 +40,11 @@ inline fx::Item& add(uint8_t kind, int x, int y, int w, int h, uint16_t col, uin
   static fx::Item spare;
   if (F.n >= fx::MAXI) return spare;
   fx::Item& it = F.it[F.n++];
+  if (xf.on) {
+    const float kx = xf.rw / xf.sw, ky = xf.rh / xf.sh;
+    x = lroundf(xf.rx + (x - xf.sx) * kx); y = lroundf(xf.ry + (y - xf.sy) * ky);
+    if (kind != fx::TEXT) { w = lroundf(w * kx); h = lroundf(h * ky); }
+  }
   it = fx::Item(); it.kind = kind; it.x = x; it.y = y; it.w = (uint8_t)constrain(w, 0, 255); it.h = (uint8_t)constrain(h, 0, 255);
   it.col = col; it.tag = tag;
   return it;
@@ -117,11 +126,12 @@ inline const char* shortLabel(uint8_t e) {
 
 // pos = the chosen entry; flip / snd = the two switches; bound = a main unit is remembered; armed = FORGET waits for
 // the second press. Builds the rest layout, starts the glide of what moved, draws it as it is now.
-inline void draw(bool wide, int pos, bool flip, bool snd, bool bound, bool armed, uint32_t now) {
+inline void draw(bool wide, int pos, bool flip, bool snd, bool bound, bool armed, bool pressed, uint32_t now) {
   using namespace render;
   const Font F_TEXT = &fonts::FreeSansBold9pt7b, F_MID = &fonts::FreeSansBold12pt7b, F_LARGE = &fonts::FreeSansBold18pt7b;
   const uint16_t grey = rgb(200, 200, 200);
-  F = fx::Frame(); F.w = W(); F.h = H(); F.bg = TFT_BLACK; F.anim = fx::A_SPRING;
+  F = fx::Frame(); F.w = W(); F.h = H(); F.bg = TFT_BLACK; F.anim = pressed != wasPress ? fx::A_PRESS : fx::A_SPRING;
+  wasPress = pressed;
   const R P = panel(wide);
   rrect(P.x, P.y, P.w, P.h, 8, CARD, 0);
   const String at = String(pos + 1) + "/" + String((int)N);
@@ -137,8 +147,12 @@ inline void draw(bool wide, int pos, bool flip, bool snd, bool bound, bool armed
   for (int k = n - 1; k >= 0; k--) {
     const uint8_t e = (pos + k) % n, id = ID + e, ch = id | fx::CHILD;
     const R s = slot(wide, k, n);
-    rrect(s.x, s.y, s.w, s.h, k == 0 ? 12 : 8, CARD, id);
+    R r = s;
+    if (k == 0 && pressed) r = {s.x + 8, s.y + 6, s.w - 16, s.h - 12};
+    rrect(r.x, r.y, r.w, r.h, k == 0 ? 12 : 8, CARD, id);
     if (s.x >= W() || s.y >= H()) continue;   // waiting off the screen: its box only, for the glide
+    if (k == 0 && pressed) xf = {true, (float)s.x, (float)s.y, (float)s.w, (float)s.h, (float)r.x, (float)r.y, (float)r.w, (float)r.h};
+    struct XfOff { ~XfOff() { xf.on = false; } } xfOff;
     const bool sw = e == FLIP || e == SOUND, on = e == FLIP ? flip : snd;
     if (k > 0) {   // a small card: the picture and a short name (Font2, as the main unit's miniLabel)
       const int h = s.h - 21;
@@ -186,6 +200,92 @@ inline void draw(bool wide, int pos, bool flip, bool snd, bool bound, bool armed
     drawIcon(it.aux, x, y, w, it.aux == FLIP ? flip : snd, bound);
     return true;
   });
+}
+
+// ---------- the waiting screen (no link): a card with the remote calling the main unit, a hint card under it ----------
+enum class Wait : uint8_t { NOT_BOUND, REFUSED, SEARCHING, CONNECTING, LOST };
+// the remote (a DinMeter: body, screen, knob) and, while it looks for the main unit, waves running out of it
+inline void remotePic(float ox, float oy, float s, uint16_t c, int waves, float phase) {
+  M5Canvas& g = ::canvas;
+  const float k = s / 64.0f;
+  auto X = [&](float v) { return ox + v * k; };
+  auto Y = [&](float v) { return oy + v * k; };
+  g.fillSmoothRoundRect(lroundf(X(6)), lroundf(Y(10)), lroundf(26 * k), lroundf(46 * k), lroundf(5 * k), c);
+  g.fillRoundRect(lroundf(X(10)), lroundf(Y(14)), lroundf(18 * k), lroundf(13 * k), lroundf(2 * k), TFT_BLACK);
+  g.fillSmoothCircle(lroundf(X(19)), lroundf(Y(42)), lroundf(8 * k), CARD);
+  g.fillSmoothCircle(lroundf(X(19)), lroundf(Y(42)), lroundf(5 * k), c);
+  for (int i = 0; i < waves; i++) {   // three arcs, the lit one runs outwards
+    const float r = (14 + 9 * i) * k;
+    const float lit = 1 - fabsf(fmodf(phase - i / 3.0f + 1, 1.0f) - 0.33f) * 2.2f;
+    const uint8_t v = (uint8_t)constrain(70 + 185 * lit, 70.0f, 255.0f);
+    const uint16_t wc = g.color565(v * ((c >> 11) & 31) / 31, v * ((c >> 5) & 63) / 63, v * (c & 31) / 31);
+    const int n = 6;
+    for (int j = 0; j < n; j++) {
+      const float a0 = (-45 + 90.0f * j / n) * DEG_TO_RAD, a1 = (-45 + 90.0f * (j + 1) / n) * DEG_TO_RAD;
+      g.drawWideLine(X(34) + r * cosf(a0), Y(32) + r * sinf(a0), X(34) + r * cosf(a1), Y(32) + r * sinf(a1), max(1.0f, 1.6f * k), wc);
+    }
+  }
+}
+inline void waitScreen(bool wide, Wait w, const String& hint, bool hintWarn, uint32_t now) {
+  using namespace render;
+  M5Canvas& g = ::canvas;
+  g.fillSprite(TFT_BLACK);
+  const uint16_t grey = rgb(200, 200, 200), orange = rgb(255, 159, 10), blue = rgb(91, 140, 255);
+  const bool bind = w == Wait::NOT_BOUND || w == Wait::REFUSED;
+  const uint16_t c = bind ? orange : w == Wait::LOST ? orange : blue;
+  const float phase = (now % 1200) / 1200.0f;
+  const R card = wide ? R{4, 4, 232, 100} : R{4, 4, 127, 186};
+  const R hintR = wide ? R{4, 108, 232, 24} : R{4, 194, 127, 42};
+  g.fillSmoothRoundRect(card.x, card.y, card.w, card.h, 12, CARD);
+  g.fillSmoothRoundRect(hintR.x, hintR.y, hintR.w, hintR.h, 8, hintWarn ? rgb(90, 50, 0) : CARD);
+  const char* title = w == Wait::NOT_BOUND ? "NOT BOUND" : w == Wait::REFUSED ? "REFUSED" : w == Wait::CONNECTING ? "CONNECTING" : w == Wait::LOST ? "LINK LOST" : "SEARCHING";
+  if (wide) {
+    remotePic(card.x + 6, card.y + 18, 64, c, bind ? 0 : 3, phase);
+    const int tx = card.x + card.w - 8;
+    if (bind) {
+      textAt(title, tx, card.y + 8, &fonts::FreeSansBold12pt7b, c, top_right);
+      textAt("ON THE MAIN UNIT", tx, card.y + 38, &fonts::Font2, grey, top_right);
+      textAt("BLUETOOTH >", tx, card.y + 56, &fonts::FreeSansBold9pt7b, TFT_WHITE, top_right);
+      textAt("BIND REMOTE", tx, card.y + 76, &fonts::FreeSansBold9pt7b, TFT_WHITE, top_right);
+    } else {
+      textAt("WRANGLER AIR", tx, card.y + 22, &fonts::Font2, grey, top_right);
+      textAt(title, tx, card.y + 42, &fonts::FreeSansBold12pt7b, w == Wait::LOST ? orange : (uint16_t)TFT_WHITE, top_right);
+    }
+    g.setFont(&fonts::Font2);
+    textAt(hint, hintR.x + hintR.w / 2, hintR.y + hintR.h / 2, &fonts::Font2, hintWarn ? orange : grey, middle_center);
+  } else {
+    remotePic(card.x + (card.w - 80) / 2.0f, card.y + 6, 80, c, bind ? 0 : 3, phase);
+    const int cx = card.x + card.w / 2;
+    if (bind) {
+      textAt(title, cx, card.y + 92, &fonts::FreeSansBold9pt7b, c, top_center);
+      textAt("ON THE MAIN UNIT", cx, card.y + 116, &fonts::Font0, grey, top_center);
+      textAt("BLUETOOTH >", cx, card.y + 132, &fonts::FreeSansBold9pt7b, TFT_WHITE, top_center);
+      textAt("BIND REMOTE", cx, card.y + 156, &fonts::FreeSansBold9pt7b, TFT_WHITE, top_center);
+    } else {
+      textAt("WRANGLER AIR", cx, card.y + 100, &fonts::Font2, grey, top_center);
+      textAt(title, cx, card.y + 124, &fonts::FreeSansBold9pt7b, w == Wait::LOST ? orange : (uint16_t)TFT_WHITE, top_center);
+    }
+    const int sp = hint.indexOf("   ");   // two lines on the narrow screen
+    if (sp > 0) {
+      textAt(hint.substring(0, sp), hintR.x + hintR.w / 2, hintR.y + 12, &fonts::Font2, hintWarn ? orange : grey, middle_center);
+      textAt(hint.substring(sp + 3), hintR.x + hintR.w / 2, hintR.y + 30, &fonts::Font2, hintWarn ? orange : grey, middle_center);
+    } else textAt(hint, hintR.x + hintR.w / 2, hintR.y + hintR.h / 2, &fonts::Font2, hintWarn ? orange : grey, middle_center);
+  }
+}
+
+// the power off: the power sign in red over OFF
+inline void offScreen() {
+  using namespace render;
+  M5Canvas& g = ::canvas;
+  g.fillSprite(TFT_BLACK);
+  const float cx = W() / 2.0f, cy = H() / 2.0f - 12, r = 26;
+  const uint16_t red = rgb(255, 69, 58);
+  for (int j = 0; j < 20; j++) {
+    const float a0 = (-60 + 300.0f * j / 20) * DEG_TO_RAD, a1 = (-60 + 300.0f * (j + 1) / 20) * DEG_TO_RAD;
+    g.drawWideLine(cx + r * sinf(a0), cy - r * cosf(a0), cx + r * sinf(a1), cy - r * cosf(a1), 3, red);
+  }
+  g.drawWideLine(cx, cy - r - 6, cx, cy - 4, 3, red);
+  textAt("OFF", (int)cx, (int)(cy + r + 10), &fonts::FreeSansBold12pt7b, TFT_WHITE, top_center);
 }
 
 }  // namespace lmenu

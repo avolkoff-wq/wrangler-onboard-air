@@ -62,8 +62,7 @@ void printId(const char* tail) {
 // ON_HOLD_MS starts it again; the same wait catches a finger still on the knob, so the remote does not switch itself on again.
 void powerOff(const char* why) {
   Serial.printf("# OFF %s\n", why);
-  canvas.fillSprite(TFT_BLACK);
-  render::lines({ {"OFF", &fonts::FreeSansBold18pt7b, TFT_WHITE} }, 0, H());
+  lmenu::offScreen();
   push();
   if (sndOn) M5.Speaker.tone(2200, 160);
   rlink::end();
@@ -114,6 +113,7 @@ uint32_t lastActive = 0, lastIconAsk = 0, purgeSent = 0; bool purgeHeld = false;
 uint16_t missingIcon = 0;
 uint32_t sndReportAt = 0;   // 0.9.1: the sound on / off reported to the main unit (its menu REMOTE SOUND), 0 = at once
 bool dirty = true; uint32_t lastDraw = 0;
+int8_t waitDemo = -1;   // bench (USB "wait N"): show waiting screen N (lmenu.h Wait) whatever the link does, -1 off
 
 // local list, only while there is no link (with a link the knob is the main unit's)
 enum class Local : uint8_t { WAIT, MENU } local = Local::WAIT;
@@ -128,27 +128,18 @@ uint32_t offLeftMs() {            // ms until the automatic off; 0 = none pendin
 }
 
 void drawWait() {
-  canvas.fillSprite(TFT_BLACK);
-  using render::Ln;
-  const auto small = &fonts::FreeSans9pt7b, bold = &fonts::FreeSansBold9pt7b;
-  const uint16_t grey = canvas.color565(200, 200, 200);
   if (local == Local::MENU) {
-    lmenu::draw(wide, lmPos, flip, sndOn, rlink::bound, forgetArm && millis() - forgetArm < 3000, millis());
+    const uint32_t h = btnBlock ? 0 : btn.held(millis());
+    lmenu::draw(wide, lmPos, flip, sndOn, rlink::bound, forgetArm && millis() - forgetArm < 3000, h > 30 && h < proto::LONG_MS, millis());
     return;
   }
-  const bool refused = rlink::why == rlink::Why::REFUSED;
-  if (!rlink::bound || refused) {
-    render::lines({ {rlink::bound ? "BIND REFUSED" : "NOT BOUND YET", bold, TFT_ORANGE}, {"ON THE MAIN UNIT:", small, TFT_WHITE},
-                    {"BLUETOOTH >", bold, TFT_WHITE}, {"BIND REMOTE", bold, TFT_WHITE} }, 0, H() - 20);
-  } else {
-    const int dots = (millis() / 400) % 4;
-    render::lines({ {"WRANGLER AIR", &fonts::FreeSansBold12pt7b, TFT_WHITE},
-                    {rlink::st == rlink::St::CONNECTING ? "CONNECTING" : rlink::why == rlink::Why::LOST ? "LINK LOST" : "SEARCHING", bold, rlink::why == rlink::Why::LOST ? (uint16_t)TFT_ORANGE : grey},
-                    {String("....").substring(0, dots), bold, grey} }, 0, H() - 20);
-  }
+  // 0.2.1, owner "more beauty": the waiting screen as cards, the remote's waves running while it searches
+  using lmenu::Wait;
+  const Wait w = waitDemo >= 0 ? (Wait)waitDemo : !rlink::bound ? Wait::NOT_BOUND : rlink::why == rlink::Why::REFUSED ? Wait::REFUSED :
+                 rlink::st == rlink::St::CONNECTING ? Wait::CONNECTING : rlink::why == rlink::Why::LOST ? Wait::LOST : Wait::SEARCHING;
   const uint32_t left = offLeftMs();
-  if (left && left <= OFF_WARN_MS) render::textAt(String("OFF IN ") + String((left + 999) / 1000) + " S", W() / 2, H() - 19, &fonts::Font2, TFT_ORANGE, top_center);
-  else render::textAt("PRESS: MENU   HOLD 5 S: OFF", W() / 2, H() - 19, canvas.width() < 200 ? (render::Font)&fonts::Font0 : (render::Font)&fonts::Font2, grey, top_center);
+  const bool warn = left && left <= OFF_WARN_MS;
+  lmenu::waitScreen(wide, w, warn ? String("OFF IN ") + String((left + 999) / 1000) + " S" : String("PRESS: MENU   HOLD 5 S: OFF"), warn, millis());
 }
 
 void draw() {
@@ -190,6 +181,7 @@ void usbCommands() {
                   mst.state, mst.screen, mst.purgeSel, mst.purgeOpen, (unsigned long)rlink::sent, (unsigned long)rlink::sendFails, (unsigned long)(offLeftMs() / 1000), flip);
   } else if (c == "menu" && !rlink::linked()) { local = local == Local::MENU ? Local::WAIT : Local::MENU; lmPos = 0; dirty = true;   // bench: the service menu
   } else if (c == "next" && !rlink::linked() && local == Local::MENU) { lmPos = (lmPos + 1) % LM_N; dirty = true;
+  } else if (c.startsWith("wait ")) { waitDemo = c.substring(5).toInt(); if (waitDemo > 4) waitDemo = -1; dirty = true;
   } else if (c == "sound") { sndOn = !sndOn; saveSettings(); sndReportAt = 0; dirty = true; Serial.printf("# sound=%d\n", sndOn);
   } else if (c == "flip") { flip = !flip; saveSettings(); applyRotation(); dirty = true; Serial.printf("# flip=%d\n", flip); }
   else if (c == "forget") { rlink::forget(); haveFrame = false; rlink::startScan(); dirty = true; Serial.println("# forgotten"); }
@@ -315,7 +307,9 @@ void loop() {
   // ---------- screen ----------
   const bool anim = (!btnBlock && btn.held(now) >= proto::BAR_SHOW_MS) || (linked && mst.purgeSel && mst.purgeOpen) ||
                     (linked && haveFrame && render::tw.busy(now)) ||   // 0.9.0: cards gliding
-                    (!linked && local == Local::MENU && lmenu::tw.busy(now));
+                    (!linked && local == Local::MENU && (lmenu::tw.busy(now) || btn.down)) ||
+                    (!linked && local == Local::WAIT && (rlink::bound || waitDemo >= 2));   // 0.2.1: the waves of SEARCHING
+
   const uint32_t left = offLeftMs();
   const uint32_t every = anim ? 16 : (!linked || (left && left <= OFF_WARN_MS) || (haveFrame && now - frameAt > STALE_MS)) ? 250 : 0;
   if (dirty || (every && now - lastDraw >= every)) { draw(); dirty = false; lastDraw = now; }
