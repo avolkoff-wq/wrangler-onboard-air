@@ -11,6 +11,7 @@
 #include "link.h"
 #include "render.h"
 #include "rsound.h"
+#include "lmenu.h"
 
 M5Canvas canvas(&M5.Display);
 using render::W; using render::H;
@@ -117,7 +118,7 @@ bool dirty = true; uint32_t lastDraw = 0;
 // local list, only while there is no link (with a link the knob is the main unit's)
 enum class Local : uint8_t { WAIT, MENU } local = Local::WAIT;
 int lmPos = 0; uint32_t forgetArm = 0;
-constexpr int LM_N = 5;   // FLIP SCREEN, SOUND, FORGET MAIN UNIT, SWITCH OFF, BACK
+constexpr int LM_N = lmenu::N;   // FLIP SCREEN, SOUND, FORGET MAIN UNIT, SWITCH OFF, BACK (lmenu.h, a carousel since 0.2.1)
 
 uint32_t offLeftMs() {            // ms until the automatic off; 0 = none pending
   const uint32_t now = millis();
@@ -132,16 +133,7 @@ void drawWait() {
   const auto small = &fonts::FreeSans9pt7b, bold = &fonts::FreeSansBold9pt7b;
   const uint16_t grey = canvas.color565(200, 200, 200);
   if (local == Local::MENU) {
-    const char* rows[LM_N] = { flip ? "[x] FLIP SCREEN" : "[ ] FLIP SCREEN", sndOn ? "[x] SOUND" : "[ ] SOUND", forgetArm && millis() - forgetArm < 3000 ? "PRESS AGAIN" : "FORGET MAIN UNIT", "SWITCH OFF", "BACK" };
-    const int rowH = wide ? 24 : 30;
-    for (int i = 0; i < LM_N; i++) {
-      const int y = 4 + rowH / 2 + i * rowH;
-      if (i == lmPos) canvas.fillRoundRect(3, y - 11, W() - 6, 22, 4, TFT_DARKGREEN);
-      canvas.setFont(bold); if (canvas.textWidth(rows[i]) > W() - 14) canvas.setFont(&fonts::Font2);
-      canvas.setTextColor(i == 2 && !rlink::bound ? grey : (uint16_t)TFT_WHITE); canvas.setTextDatum(middle_left);
-      canvas.drawString(rows[i], 8, y);
-    }
-    render::textAt("REMOTE " RFW_VERSION, W() - 4, H() - 2, &fonts::Font0, grey, bottom_right);
+    lmenu::draw(wide, lmPos, flip, sndOn, rlink::bound, forgetArm && millis() - forgetArm < 3000, millis());
     return;
   }
   const bool refused = rlink::why == rlink::Why::REFUSED;
@@ -191,11 +183,13 @@ void usbCommands() {
   if (!Serial.available()) return;
   String c = Serial.readStringUntil('\n'); c.trim();
   if (c == "id" || c == "help") {
-    printId("  commands: id status flip sound forget off shot");
+    printId("  commands: id status flip sound menu next forget off shot");
   } else if (c == "status") {
     Serial.printf("# REMOTE link=%d why=%d bound=%d main=%s frame=%d %dx%d items=%d state=%d screen=%d purge=%d/%d sent=%lu fails=%lu off_in=%lus flip=%d\n",
                   (int)rlink::st, (int)rlink::why, rlink::bound, rlink::bound ? rlink::boundAddr.toString().c_str() : "-", haveFrame, frame.w, frame.h, frame.n,
                   mst.state, mst.screen, mst.purgeSel, mst.purgeOpen, (unsigned long)rlink::sent, (unsigned long)rlink::sendFails, (unsigned long)(offLeftMs() / 1000), flip);
+  } else if (c == "menu" && !rlink::linked()) { local = local == Local::MENU ? Local::WAIT : Local::MENU; lmPos = 0; dirty = true;   // bench: the service menu
+  } else if (c == "next" && !rlink::linked() && local == Local::MENU) { lmPos = (lmPos + 1) % LM_N; dirty = true;
   } else if (c == "sound") { sndOn = !sndOn; saveSettings(); sndReportAt = 0; dirty = true; Serial.printf("# sound=%d\n", sndOn);
   } else if (c == "flip") { flip = !flip; saveSettings(); applyRotation(); dirty = true; Serial.printf("# flip=%d\n", flip); }
   else if (c == "forget") { rlink::forget(); haveFrame = false; rlink::startScan(); dirty = true; Serial.println("# forgotten"); }
@@ -320,7 +314,8 @@ void loop() {
 
   // ---------- screen ----------
   const bool anim = (!btnBlock && btn.held(now) >= proto::BAR_SHOW_MS) || (linked && mst.purgeSel && mst.purgeOpen) ||
-                    (linked && haveFrame && render::tw.busy(now));   // 0.9.0: cards gliding
+                    (linked && haveFrame && render::tw.busy(now)) ||   // 0.9.0: cards gliding
+                    (!linked && local == Local::MENU && lmenu::tw.busy(now));
   const uint32_t left = offLeftMs();
   const uint32_t every = anim ? 16 : (!linked || (left && left <= OFF_WARN_MS) || (haveFrame && now - frameAt > STALE_MS)) ? 250 : 0;
   if (dirty || (every && now - lastDraw >= every)) { draw(); dirty = false; lastDraw = now; }
