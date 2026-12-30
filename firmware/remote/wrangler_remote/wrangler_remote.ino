@@ -111,6 +111,7 @@ proto::State mst;                 // the main unit's state
 proto::Button btn; bool btnBlock = true;   // the switch-on press is not an input: wait for the first release
 uint32_t lastActive = 0, lastIconAsk = 0, purgeSent = 0; bool purgeHeld = false;
 uint16_t missingIcon = 0;
+uint32_t sndReportAt = 0;   // 0.9.1: the sound on / off reported to the main unit (its menu REMOTE SOUND), 0 = at once
 bool dirty = true; uint32_t lastDraw = 0;
 
 // local list, only while there is no link (with a link the knob is the main unit's)
@@ -195,7 +196,7 @@ void usbCommands() {
     Serial.printf("# REMOTE link=%d why=%d bound=%d main=%s frame=%d %dx%d items=%d state=%d screen=%d purge=%d/%d sent=%lu fails=%lu off_in=%lus flip=%d\n",
                   (int)rlink::st, (int)rlink::why, rlink::bound, rlink::bound ? rlink::boundAddr.toString().c_str() : "-", haveFrame, frame.w, frame.h, frame.n,
                   mst.state, mst.screen, mst.purgeSel, mst.purgeOpen, (unsigned long)rlink::sent, (unsigned long)rlink::sendFails, (unsigned long)(offLeftMs() / 1000), flip);
-  } else if (c == "sound") { sndOn = !sndOn; saveSettings(); dirty = true; Serial.printf("# sound=%d\n", sndOn);
+  } else if (c == "sound") { sndOn = !sndOn; saveSettings(); sndReportAt = 0; dirty = true; Serial.printf("# sound=%d\n", sndOn);
   } else if (c == "flip") { flip = !flip; saveSettings(); applyRotation(); dirty = true; Serial.printf("# flip=%d\n", flip); }
   else if (c == "forget") { rlink::forget(); haveFrame = false; rlink::startScan(); dirty = true; Serial.println("# forgotten"); }
   else if (c == "off") powerOff("usb");
@@ -241,12 +242,16 @@ void loop() {
   if (wasLinked != rlink::linked()) {
     dirty = true; lastActive = now; local = Local::WAIT; purgeHeld = false;
     if (!rlink::linked()) { haveFrame = false; mst = proto::State(); render::forgetIcons(); }
-    else { sndId(7); frameAt = now; }
+    else { sndId(7); frameAt = now; sndReportAt = 0; }
   }
   if (rlink::linked()) {
     proto::State s = mst;
     if (rlink::takeState(s)) {
       const bool first = !mst.ok;
+      // 0.9.1: REMOTE SOUND pressed in the main menu: a new seq carries the value (the first STATE only sets the seq)
+      if (!first && s.rsnd >= 0 && mst.rsnd >= 0 && (s.rsnd >> 1) != (mst.rsnd >> 1) && (bool)(s.rsnd & 1) != sndOn) {
+        sndOn = s.rsnd & 1; saveSettings(); sndReportAt = 0; Serial.printf("# sound=%d (main menu)\n", sndOn);
+      }
       if (!first && s.sndSeq != mst.sndSeq) sndId(s.sndId);         // the main unit's result and error sounds
       if (s.purgeSel != mst.purgeSel || s.purgeOpen != mst.purgeOpen || s.running() != mst.running()) dirty = true;
       mst = s;
@@ -258,6 +263,7 @@ void loop() {
       const bool w = frame.w >= frame.h;
       if (w != wide) { wide = w; applyRotation(); }
     }
+    if (!sndReportAt || now - sndReportAt >= 5000) { if (rlink::send(sndOn ? 11 : 10, false)) sndReportAt = now ? now : 1; }
     if (missingIcon && now - lastIconAsk > ICON_ASK_MS) { lastIconAsk = now; rlink::send(9, false); }
   }
 

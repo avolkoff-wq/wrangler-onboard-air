@@ -14,7 +14,7 @@ object MenuIcons {
     private val GCOL = mapOf("SETUP" to 0xFFFFB020.toInt(), "SERVICE" to 0xFF7CC8F0.toInt(), "CONNECT" to 0xFF5B8CFF.toInt(),
         "SAFETY" to 0xFFFF6A4A.toInt(), "PUMP TUNING" to 0xFF5FD068.toInt(), "PRESETS" to 0xFFB4F03C.toInt())
     private val GROUP_OF = mapOf(
-        "CALIBRATE GAUGE" to "SETUP", "LEARN TEST" to "SETUP", "UNITS" to "SETUP", "SCREEN" to "SETUP", "SOUND" to "SETUP", "DEMO MODE" to "SETUP",
+        "CALIBRATE GAUGE" to "SETUP", "LEARN TEST" to "SETUP", "UNITS" to "SETUP", "SCREEN" to "SETUP", "SOUND" to "SETUP", "REMOTE SOUND" to "SETUP", "DEMO MODE" to "SETUP",
         "SENSOR LIVE" to "SERVICE", "OUTPUT TEST" to "SERVICE", "COMPRESSOR HOURS" to "SERVICE", "FORGET LEARNING" to "SERVICE", "VERSION + VALUES" to "SERVICE",
         "BLUETOOTH" to "CONNECT", "WIFI UPDATE + LOG" to "CONNECT", "WIFI PASSWORD" to "CONNECT",
         "FLOW OFFSET" to "PUMP TUNING", "OFFSET LIMIT" to "PUMP TUNING", "SETTLE TIME" to "PUMP TUNING", "RESET ALL" to "PRESETS")
@@ -29,7 +29,7 @@ object MenuIcons {
         "WIFI PASSWORD" -> "WIFI PW"; "BLUETOOTH" -> "BT"; "VALVE FITTED" -> "VALVE"; "HOSE CHECK" -> "HOSES"; "RUN CHECK" -> "RUN CHK"
         "STUCK VALVE ALARM" -> "V ALARM"; "STUCK PUMP ALARM" -> "P ALARM"; "READ AUX1 VOLTS" -> "AUX1 V"; "ASK IF ENGINE OFF" -> "ENGINE?"
         "ENGINE ON VOLTS" -> "ENG V"; "HANG RESTART" -> "WDOG"; "AUX1 VOLT TRIM" -> "V TRIM"; "FLOW OFFSET" -> "OFFSET"; "OFFSET LIMIT" -> "LIMIT"
-        "SETTLE TIME" -> "SETTLE"; "RESET ALL" -> "RESET"; "PUMP TUNING" -> "TUNING"; "ROUGH ROAD" -> "ROUGH"; "RECOVERY" -> "RECOV"
+        "SETTLE TIME" -> "SETTLE"; "REMOTE SOUND" -> "R SOUND"; "RESET ALL" -> "RESET"; "PUMP TUNING" -> "TUNING"; "ROUGH ROAD" -> "ROUGH"; "RECOVERY" -> "RECOV"
         else -> label
     }
 
@@ -75,6 +75,7 @@ object MenuIcons {
             "CALIBRATE GAUGE" -> { arc(24f, 28f, 18f, 180f, 360f); line(24f, 28f, 34f, 16f); line(8f, 28f, 40f, 28f) }
             "LEARN TEST" -> { line(6f, 40f, 16f, 28f, 26f, 32f, 42f, 10f); disc(16f, 28f, 2.5f); disc(26f, 32f, 2.5f); disc(42f, 10f, 2.5f) }
             "UNITS" -> { line(8f, 16f, 40f, 16f); line(32f, 9f, 40f, 16f, 32f, 23f); line(40f, 32f, 8f, 32f); line(16f, 25f, 8f, 32f, 16f, 39f) }
+            "REMOTE SOUND" -> { box(30f, 8f, 14f, 32f, 4f); box(33f, 12f, 8f, 8f, 4f, card); line(6f, 20f, 12f, 20f, 19f, 13f, 19f, 35f, 12f, 28f, 6f, 28f, 6f, 20f); arc(19f, 24f, 7f, -60f, 60f) }
             "SOUND" -> { line(8f, 19f, 16f, 19f, 26f, 10f, 26f, 38f, 16f, 29f, 8f, 29f, 8f, 19f); arc(26f, 24f, 9f, -60f, 60f); arc(26f, 24f, 16f, -60f, 60f) }
             "SCREEN" -> { box(8f, 12f, 32f, 22f, 4f); box(11f, 15f, 26f, 16f, 2f, card); arc(24f, 24f, 20f, 200f, 250f) }
             "DEMO MODE" -> tri(16f, 10f, 38f, 24f, 16f, 38f)

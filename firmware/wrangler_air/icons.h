@@ -78,7 +78,7 @@ inline void draw(uint8_t id) {
   const int m = id - IC_ITEM;
   // colour = the group the entry sits in
   switch (m) {
-    case M_CAL: case M_LEARN: case M_UNITS: case M_SCREEN: case M_SOUND: case M_DEMO: col = GCOL[0]; break;
+    case M_CAL: case M_LEARN: case M_UNITS: case M_SCREEN: case M_SOUND: case M_RSOUND: case M_DEMO: col = GCOL[0]; break;
     case M_SENSOR: case M_OUTPUT: case M_HOURS: case M_RESET: case M_VERSION: col = GCOL[1]; break;
     case M_BT: case M_UPDATE: case M_WIFIPASS: col = GCOL[2]; break;
     case M_OFFSET: case M_OFFMAX: case M_SETTLE: col = GCOL[4]; break;
@@ -97,6 +97,7 @@ inline void draw(uint8_t id) {
     case M_LEARN:   L({6, 40, 16, 28, 26, 32, 42, 10}); disc(16, 28, 2.5f, col); disc(26, 32, 2.5f, col); disc(42, 10, 2.5f, col); break;
     case M_UNITS:   L({8, 16, 40, 16}); L({32, 9, 40, 16, 32, 23}); L({40, 32, 8, 32}); L({16, 25, 8, 32, 16, 39}); break;
     case M_SCREEN:  box(8, 12, 32, 22, 4, col); box(11, 15, 26, 16, 2, CARD); arc(24, 24, 20, 200, 250); break;
+    case M_RSOUND:  box(30, 8, 14, 32, 4, col); box(33, 12, 8, 8, 4, CARD); L({6, 20, 12, 20, 19, 13, 19, 35, 12, 28, 6, 28, 6, 20}); arc(19, 24, 7, 300, 420); break;
     case M_SOUND:   L({8, 19, 16, 19, 26, 10, 26, 38, 16, 29, 8, 29, 8, 19}); arc(26, 24, 9, 300, 420); arc(26, 24, 16, 300, 420); break;
     case M_DEMO:    tri(16, 10, 38, 24, 16, 38, col); break;
     case M_SENSOR:  L({4, 26, 12, 26, 17, 12, 24, 38, 30, 18, 34, 26, 44, 26}); break;

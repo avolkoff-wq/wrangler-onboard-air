@@ -7,6 +7,7 @@
 //                         1 = left, 2 = right, 3 = press, 4 = medium press, 5 = hold, 6 = back (one level up),
 //                         7 = PURGE held (repeated every 200 ms, input.h phoneHold), 8 = PURGE released (0.8.5; without a response since 0.8.7),
 //                         9 = send the preset icon again
+//                         10 / 11 = the remote reports its own sound OFF / ON (0.9.1: on link, every 5 s, after a change)
 //                         SCREEN also carries 'M' blobs: the current menu level as a list (0.7.3)
 //   SCREEN  7a1f0004-...  notify, open: the display list of the current screen (dlist.h), sent in chunks
 //                         [frame id, chunk index, chunk count] + up to MTU - 6 bytes; the phone joins them by frame id
@@ -45,6 +46,14 @@ inline uint32_t pin = 0, pairUntil = 0;
 inline bool pairRemote = false;           // the open window is BIND REMOTE (fixed key), not PAIR A PHONE (random PIN on the screen)
 // set in the host task, logged in loop()
 inline volatile bool evConn = false, evDisc = false, evPaired = false, evDenied = false;
+// 0.9.1, owner: the remote's sound switched from this menu (SETUP > REMOTE SOUND). The remote reports its value (INPUT
+// 10 / 11) every 5 s; older than RSND_FRESH_MS = no remote on the link. A press bumps rsndSeq and STATE byte 62 carries
+// seq << 1 | wanted value; the remote applies it on a change of seq (not on the first STATE after its connect).
+inline volatile int8_t remoteSnd = -1; inline volatile uint32_t remoteSndAt = 0;
+inline uint8_t rsndSeq = 0; inline bool rsndWant = true;
+constexpr uint32_t RSND_FRESH_MS = 12000;
+inline int remoteSound() { return remoteSnd >= 0 && millis() - remoteSndAt < RSND_FRESH_MS ? remoteSnd : -1; }   // -1 no remote
+inline void remoteSoundSet(bool v) { rsndWant = v; rsndSeq = (rsndSeq + 1) & 0x7F; remoteSnd = v; remoteSndAt = millis(); }
 inline volatile uint32_t inputs = 0;      // accepted phone inputs, for `status`
 inline volatile int discReason = 0, authInfo = 0;   // for the log: NimBLE disconnect reason; enc | auth << 1 | bonded << 2 | key size << 4
 
@@ -57,7 +66,7 @@ inline int bonds() { return on ? NimBLEDevice::getNumBonds() : 0; }
 // 0.8.0: 42-57 the eight preset pressures of the tyre size in use, mbar; flags bit 7 = PSI on the screen;
 // 0.8.5, 62 bytes: 58 flags PURGE fitted 1, selected 2, valve open 4, release first 8, CLEAN FILTERS 16; 59 seconds left of
 // the PURGE hold; 60 wheels of CUSTOM; 61 engine line while armed)
-constexpr size_t STATE_N = 62;
+constexpr size_t STATE_N = 63;   // 0.9.1: byte 62 the remote sound command
 inline size_t pack(const UiSnapshot& u, uint8_t* b) {
   auto p16 = [&](int i, int32_t v) { v = constrain(v, -32768, 32767); b[i] = v & 0xFF; b[i + 1] = (v >> 8) & 0xFF; };
   auto p32 = [&](int i, uint32_t v) { for (int k = 0; k < 4; k++) b[i + k] = (v >> (8 * k)) & 0xFF; };
@@ -72,6 +81,7 @@ inline size_t pack(const UiSnapshot& u, uint8_t* b) {
   for (int i = 0; i < 8; i++) p16(42 + 2 * i, lroundf(u.presets[i] * 1000));   // the preset table (0.8.0)
   b[58] = (u.purgeAvail ? 1 : 0) | (u.purgeSel ? 2 : 0) | (u.purgeOpen ? 4 : 0) | (u.purgeSpent ? 8 : 0) | (u.filters ? 16 : 0) | (u.menuSel ? 32 : 0);
   b[59] = u.purgeLeft; b[60] = u.wheels; b[61] = u.engLine;
+  b[62] = (uint8_t)(rsndSeq << 1 | (rsndWant ? 1 : 0));
   return STATE_N;
 }
 
@@ -101,6 +111,7 @@ class InputCb : public NimBLECharacteristicCallbacks {
       case 7: input::phoneHold(true);  ok = true; break;                           // PURGE: only acts on that position
       case 8: input::phoneHold(false); ok = true; break;
       case 9: iconReset = true; ok = true; break;                                  // the phone lost an icon: send again
+      case 10: case 11: remoteSnd = (uint8_t)v[0] - 10; remoteSndAt = millis(); ok = true; break;   // the remote's sound
     }
     if (ok) inputs = inputs + 1;
   }
