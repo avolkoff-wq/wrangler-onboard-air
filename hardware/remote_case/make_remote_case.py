@@ -1,7 +1,7 @@
 """Handheld case for the battery DinMeter remote (Wrangler Air). Two halves split at the mid plane (y = 0), 2 x M3 x 25.
 Usage: python3 make_remote_case.py [mirror] [sidetop]   (mirror = USB-C slot at the other end; sidetop = side magnets in the top side)
 Magnets, all 10 x 2 mm discs: two in the back wall (put in from inside before closing, 0.8 mm skin outside), two in a long side wall
-(pockets open to the outside, glue them in flush).
+(also from inside, 0.8 mm skin outside, glued to the pocket floor; the DinMeter body then closes the pockets).
 The front lip overlaps the DinMeter bezel by 1 mm and holds it; the battery sits behind the body. Units mm.
 Axes: x = long side, y = up, z = depth from the front face backwards (right-handed, so seen from the front +x is on the LEFT: the knob end is -x).
 DinMeter sizes are from the M5Stack drawing K134-din_meter_asm_v1.pdf: bezel 53 x 30 x 2.5, body 45.6 x 22.2 x 20.4 behind it, knob dia 12, 8.6 proud.
@@ -24,7 +24,7 @@ WALL_END = 4.7                  # at the two ends: room for the screws beside th
 R_OUT, R_EDGE = 5.0, 1.5
 MAG_D, MAG_T, MAG_X = 10.3, 2.2, 11.0   # 2 magnets 10 x 2 in the back wall, from inside
 SIDE_MAG_X = 15.0               # side magnets: clear of the screw heads
-SIDE_MAG_T = 2.3                # 2 more magnets 10 x 2 in a long side wall, pockets open to the outside, glued in flush
+SIDE_SKIN = 0.8                 # 2 more magnets 10 x 2 in a long side wall, put in from INSIDE like the back ones; this skin stays outside
 SIDE_MAG_TOP = 'sidetop' in sys.argv   # default: the bottom long side (the screw-head side); 'sidetop' puts them in the top side
 USB_Z_BEHIND, USB_Y, USB_Zs = 10.6, 14.0, 9.0   # slot for the plug overmould in the knob-end wall: centre behind the bezel, size along y and z
 SCR_X, PILOT, CLEAR, CB_D, CB_H = 26.2, 2.6, 3.4, 6.2, 3.4   # M3 x 25 self-tapping into the top half
@@ -56,8 +56,9 @@ for sx in (-1, 1):                                                              
     case -= mf.Manifold.cylinder(MAG_T + 0.01, MAG_D / 2, MAG_D / 2, 64).translate([sx * MAG_X, 0, z_bat1 - 0.01])
 side_s = 1 if SIDE_MAG_TOP else -1; side_z = DEPTH / 2
 for sx in (-1, 1):                                                                                      # side magnets, axis along y
-    c = mf.Manifold.cylinder(SIDE_MAG_T + 0.01, MAG_D / 2, MAG_D / 2, 64).rotate([-90, 0, 0])              # along +y from y = 0
-    case -= c.translate([sx * SIDE_MAG_X, OW / 2 - SIDE_MAG_T, side_z]) if SIDE_MAG_TOP else c.translate([sx * SIDE_MAG_X, -OW / 2 - 0.01, side_z])
+    y_in, y_skin = BODY_W / 2 + PLAY - 0.01, OW / 2 - SIDE_SKIN                                          # inner wall face .. skin
+    c = mf.Manifold.cylinder(y_skin - y_in, MAG_D / 2, MAG_D / 2, 64).rotate([-90, 0, 0])                  # along +y from y = 0
+    case -= c.translate([sx * SIDE_MAG_X, y_in if SIDE_MAG_TOP else -y_skin, side_z])
 usb_z = LIP_T + BEZ_T + USB_Z_BEHIND; usb_s = 1 if MIRROR_USB else -1   # -x = the knob end
 case -= mf.Manifold.cube([20, USB_Y, USB_Zs], True).translate([usb_s * (OL / 2 - 5), 0, usb_z])           # USB-C plug
 scr_z = 26.0                                                             # behind the USB slot, beside the space behind the body
@@ -73,10 +74,10 @@ def save(m, name):
 tt, tb, tc = save(top, 'remote_case_top.stl'), save(bot, 'remote_case_bottom.stl'), save(case, 'remote_case_assembled.stl')
 P = dict(OL=OL, OW=OW, DEPTH=DEPTH, z_bez0=z_bez0, z_bez1=z_bez1, z_body1=z_body1, z_bat1=z_bat1, usb_z=usb_z, usb_s=usb_s, scr_z=scr_z,
          BEZ=[BEZ_L, BEZ_W, BEZ_T], BODY=[BODY_L, BODY_W, BODY_D], REAR=REAR, SCR_X=SCR_X, USB=[USB_Y, USB_Zs], LIP=[LIP_T, LIP_OVER],
-         MAG=[MAG_D, MAG_T, MAG_X], SIDE_MAG=[SIDE_MAG_T, side_s, side_z, SIDE_MAG_X], vol_top=tt.volume / 1000, vol_bot=tb.volume / 1000)
+         MAG=[MAG_D, MAG_T, MAG_X], SIDE_MAG=[SIDE_SKIN, side_s, side_z, SIDE_MAG_X], vol_top=tt.volume / 1000, vol_bot=tb.volume / 1000)
 json.dump(P, open('params.json', 'w'), indent=1)
 print(f"case {OL:.1f} x {OW:.1f} x {DEPTH:.1f} (+ knob 8.6) | top {tt.volume/1000:.1f} cm3 wt {tt.is_watertight} | bottom {tb.volume/1000:.1f} cm3 wt {tb.is_watertight}")
 bx = BODY_L / 2 + PLAY
-print(f"side magnets: {'top' if SIDE_MAG_TOP else 'bottom'} long side, x +-{SIDE_MAG_X}, z {side_z:.1f}; gap to the screw-head recess along x {SCR_X-CB_D/2-(SIDE_MAG_X+MAG_D/2):.2f}; wall behind the pocket {OW/2-SIDE_MAG_T-(BODY_W/2+PLAY):.1f}")
+print(f"side magnets: {'top' if SIDE_MAG_TOP else 'bottom'} long side, x +-{SIDE_MAG_X}, z {side_z:.1f}; gap to the screw-head recess along x {SCR_X-CB_D/2-(SIDE_MAG_X+MAG_D/2):.2f}; skin outside {SIDE_SKIN}, pocket {OW/2-SIDE_SKIN-BODY_W/2-PLAY:.1f} deep from inside, closed by the DinMeter body")
 print(f"screws x +-{SCR_X}, z {scr_z:.1f}: wall to the body space {SCR_X-CLEAR/2-bx:.2f}, to the end face {OL/2-SCR_X-CLEAR/2:.2f}, to the USB slot along z {scr_z-CLEAR/2-(usb_z+USB_Zs/2):.2f}, to the back face {DEPTH-scr_z-CB_D/2:.2f}")
 print(f"usb slot {USB_Y} (y) x {USB_Zs} (z) in the {'far' if MIRROR_USB else 'knob'} end, z {usb_z-USB_Zs/2:.1f}..{usb_z+USB_Zs/2:.1f}, tunnel {OL/2-bx:.1f} long; room behind the body {REAR}; back wall {BACK}; long wall {OW/2-(BODY_W/2+PLAY):.1f}")

@@ -36,12 +36,12 @@ def render(items, eye, target, up=(0, 1, 0), W=900, H=640, fov=28, bg=(0.93, 0.9
 full = parts('remote_case_assembled.stl'); full_usb = full + [(T(usbp), (0.85, 0.85, 0.87))]
 a = render(full, (85, 55, -150), (0, 0, 14))
 b = render(full_usb, (-160, -40, -45), (-4, 0, 16))
-half = parts('remote_case_bottom.stl')
+half = [parts('remote_case_bottom.stl')[0]]
 c = render(half, (0, 190, 17), (0, 0, 17), up=(0, 0, -1), W=900, H=640, fov=22)
 d = render([(trimesh.load('remote_case_assembled.stl'), (0.30, 0.31, 0.33))], (-70, -110, 120), (0, 0, 16))
 try: F = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 22)
 except Exception: F = ImageFont.load_default()
 sheet = Image.new('RGB', (1800, 1280), 'white')
-for im, (x, y), cap in ((a, (0, 0), 'FRONT'), (b, (900, 0), 'KNOB END: USB-C SLOT WITH A CABLE'), (c, (0, 640), 'BOTTOM HALF: BATTERY AT THE KNOB END'), (d, (900, 640), 'BACK AND BOTTOM: 2 MAGNETS, 2 x M3')):
+for im, (x, y), cap in ((a, (0, 0), 'FRONT'), (b, (900, 0), 'KNOB END: USB-C SLOT WITH A CABLE'), (c, (0, 640), 'BOTTOM HALF, EMPTY: 2 SIDE + 2 BACK MAGNET POCKETS'), (d, (900, 640), 'BACK AND BOTTOM: SMOOTH, ONLY 2 x M3')):
     sheet.paste(im, (x, y)); ImageDraw.Draw(sheet).text((x + 18, y + 14), cap, fill=(20, 20, 20), font=F)
 sheet.save('remote_case_views.png'); print('ok')
