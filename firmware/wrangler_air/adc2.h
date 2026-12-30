@@ -1,4 +1,4 @@
-// ADC2 reads with an error code: G13 pressure sensor, G15 AUX1 module.
+// ADC2 reads with an error code: G13 pressure sensor, G15 AUX3 module.
 // analogReadMilliVolts() returns 0 on any driver error (for example while the radio holds ADC2), which is
 // indistinguishable from a real 0 V: at 2.5 bar one failed read in 8 showed 2.19 bar and the pump over-inflated.
 // Here every sample reports success; failed samples are dropped by the caller and counted in adc2::fails.

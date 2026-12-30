@@ -6,7 +6,7 @@ Run: python3 power_svg_m5_modules.py  -> power_schematic_m5_modules.html and .pn
 
 def power_svg_m5_modules():
     """Schematic C on M5 modules, as built (rev 18.12.2026): Unit 2Relay -K1 (relay 1 valve -Y1 on G1, relay 2 compressor on G2), sensor on G13 via -R1,
-    AUX1 voltage on G15, power in on 2 wires through the right gland, daisy-chained terminal to terminal inside
+    AUX3 voltage on G15, power in on 2 wires through the right gland, daisy-chained terminal to terminal inside
     (DinMeter -> module -> K1 A1, jumper A1-A2), two wires per terminal in one twin ferrule, no WAGO, no splices. Circuit diagram in IEC 60617 / IEC 61082 style: black orthogonal wiring on a 10 px grid, signal flow left to right,
     designators (-F1, -K1, -A1 ...), wire colour codes per IEC 60757 (RD, BK, YE, VT) with cross-section, junction dots,
     multi-conductor cables drawn as one line with a stroke and the conductor count, the box entry as terminal strip -X1."""
@@ -110,11 +110,11 @@ def power_svg_m5_modules():
     def gland(y0, y1):
         o.append(f'<rect x="284" y="{y0}" width="12" height="{y1-y0}" fill="#555"/>')
 
-    # ---- power in: AUX1 -> -F1 -> -X7 2P -> right gland, 2 wires ----
+    # ---- power in: AUX3 -> -F1 -> -X7 2P -> right gland, 2 wires ----
     GB, GR = 100, 130                          # BK and RD through the right gland
     L((110, GB), (281, GB), c="BK"); L((110, GB), (110, GB + 6), c="BK"); ground(110, GB + 6)
     lab(98, GB + 4, "масса 31", "d", "end"); lab(266, GB - 6, "BK 0.5", "c", "end")
-    lab(20, GR + 4, "AUX1", "d", "start"); L((60, GR), (281, GR), c="RD")
+    lab(20, GR + 4, "AUX3", "d", "start"); L((60, GR), (281, GR), c="RD")
     fuse_h(95, GR, "", ""); lab(95, GR + 24, "-F1 3 A", "d")
     lab(266, GR - 6, "RD 0.5", "c", "end")
     conn(196, GB - 12, GR + 12, "-X7", "2P")
@@ -214,11 +214,11 @@ def power_svg_m5_modules():
     L((150, OGY), (150, 440), c="OG"); diode_up(150, 448, "-V3"); L((150, 456), (150, 490), (70, 490), (70, 475), c="BK"); dot(150, OGY)
     L((100, 490), (100, 500), c="BK"); dot(100, 490); o.append('<circle cx="100" cy="503" r="3" class="t"/>'); lab(108, 507, "BLK, X1 ARB", "c", "start")
     lab(20, 524, "-V3 1N4007, полоска к OG", "c", "start")
-    # compressor -M1: relay path -V1 and AUX2 bypass -V2 meet at -X3 on the ARB violet wire
+    # compressor -M1: relay path -V1 and AUX4 bypass -V2 meet at -X3 on the ARB violet wire
     MY = 620
     L((281, VTY), (244, VTY), c="VT"); L((228, VTY), (222, VTY), (222, MY), (140, MY), c="VT")
     lab(20, 538, "своя цепь, предохранитель", "c", "start"); lab(20, 552, "по своей схеме, F2 здесь нет", "c", "start")
-    lab(20, 569, "AUX2", "d", "start"); L((60, 565), (165, 565), (165, MY), c="VT")
+    lab(20, 569, "AUX4", "d", "start"); L((60, 565), (165, 565), (165, MY), c="VT")
     diode_v(165, 590, "-V2")
     o.append(f'<rect x="20" y="{MY-26}" width="100" height="60" class="b"/>'); lab(26, MY - 32, "-M1", "d", "start")
     lab(70, MY - 8, "ARB CKMTA12", "d")
@@ -246,7 +246,7 @@ def power_svg_m5_modules():
              "Риск цепочки: ослабла клемма DinMeter, пропало питание всего, что после неё. Гильзы обжать, винты затянуть, каждый провод проверить подёргиванием.",
              "-X8 выход 2P: 1 VT к ARB (через -V1, -X3), 2 OG к клапану. Левый ввод M12: VT, OG и Grove 2 м. Масса клапана на BLK малого разъёма X1 компрессора (запасной вариант: шпилька массы).",
              "-X6 JWPF 3P на конце Grove 2 м у датчика: 1 RD +5 В, 2 BK GND, 3 YE сигнал. -R1 10 кОм в YE у PORT.A, -C1 по желанию.",
-             "-V4 1.5KE27A по желанию, на клеммах DinMeter после -F1: гасит выбросы, при переполюсовке сжигает -F1. AUX2 и -V2 по своей схеме, без F2.",
+             "-V4 1.5KE27A по желанию, на клеммах DinMeter после -F1: гасит выбросы, при переполюсовке сжигает -F1. AUX4 и -V2 по своей схеме, без F2.",
              "Разъёмы -X7, -X8 из набора герморазъёмов, хвосты ~20 см из гермовводов, коробка отключается от жгута.")
     for i, t in enumerate(notes):
         lab(20, 888 + i * 15, t, "c", "start")

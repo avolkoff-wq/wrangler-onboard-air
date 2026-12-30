@@ -72,8 +72,8 @@ def power_svg():
     o.append('<rect x="244" y="70" width="12" height="440" rx="4" fill="#fff" stroke="#e3612a" stroke-width="2"/>'
              '<text x="250" y="530" class="wl" text-anchor="middle">паз</text>')
     # car side
-    o.append(block(20, 70, 140, 50, "AUX1", "+12 В, выключатель"))
-    o.append(block(20, 160, 140, 50, "AUX2", "+12 В, обход"))
+    o.append(block(20, 70, 140, 50, "AUX3", "+12 В, выключатель"))
+    o.append(block(20, 160, 140, 50, "AUX4", "+12 В, обход"))
     o.append(block(20, 280, 120, 130, "K2", "реле"))
     o.append(pin(140, 320, "86", "end")); o.append(pin(140, 380, "85", "end"))
     o.append('<text x="30" y="400" class="wl">30/87 компрессор</text>')
@@ -93,7 +93,7 @@ def power_svg():
     o.append('<text x="470" y="255" class="wl">Grove 10 см</text>')
     o.append(grove([(700, 214), (700, 326)], (WHT, YEL, BLK, RED)))
     o.append('<text x="712" y="300" class="wl">Grove 10 см</text>')
-    # +12 V: AUX1 -> S1 -> DinMeter + and relay COM
+    # +12 V: AUX3 -> S1 -> DinMeter + and relay COM
     S1 = (310, 95)
     o.append(line([(160, 95), S1], RED, 5))
     o.append('<text x="166" y="86" class="wl">1.5 красный</text>')
@@ -109,7 +109,7 @@ def power_svg():
     o.append(line([S2, (290, 555), (540, 555), (540, 150), (556, 150)], BLU, 3))
     o.append('<text x="548" y="545" class="wl" transform="rotate(-90 548 545)">0.25 синий</text>')
     o.append(splice(*S2, "S2", 10, 22))
-    # relay NO -> slot -> D1 -> K2 86; AUX2 -> D2 -> K2 86; D3 across the coil; 85 to ground
+    # relay NO -> slot -> D1 -> K2 86; AUX4 -> D2 -> K2 86; D3 across the coil; 85 to ground
     o.append(line([(356, 395), (335, 395), (335, 455), (215, 455), (215, 320), (144, 320)], RED, 5))
     o.append('<text x="262" y="472" class="wl">1.5 красный «K2»</text>')
     o.append(diode(215, 410, "up"))
@@ -152,10 +152,10 @@ def power_svg_nosolder():
          '.pl{font:600 12px var(--f);fill:#1d232b}.sp{font:700 13px var(--f);fill:#1b7f3b}.wl{font:12px var(--f);fill:#38404a}.hd{font:700 13px var(--f);fill:#5d6672}</style>']
     o.append('<rect x="260" y="30" width="540" height="620" rx="12" fill="#f6f7f9" stroke="#5d6672" stroke-width="2" stroke-dasharray="8 6"/>')
     o.append('<text x="530" y="22" class="hd" text-anchor="middle">КОРОБКА 1591C</text><text x="120" y="22" class="hd" text-anchor="middle">МАШИНА</text>')
-    # car side, top to bottom: AUX1, ground, AUX2, ARB, sensor
-    o.append(block(10, 60, 130, 50, "AUX1", "+12 В, выключатель"))
+    # car side, top to bottom: AUX3, ground, AUX4, ARB, sensor
+    o.append(block(10, 60, 130, 50, "AUX3", "+12 В, выключатель"))
     o.append(block(10, 130, 130, 50, "Масса", "кузов"))
-    o.append(block(10, 210, 130, 50, "AUX2", "+12 В, обход"))
+    o.append(block(10, 210, 130, 50, "AUX4", "+12 В, обход"))
     o.append(block(10, 290, 130, 130, "ARB CKMTA12", ""))
     o.append(pin(140, 330, "фиол.", "end"))
     o.append('<text x="18" y="362" class="wl">→ реле давления</text><text x="18" y="379" class="wl">→ 2 реле 40 А внутри</text><text x="18" y="396" class="wl">→ масса</text>')
@@ -176,14 +176,14 @@ def power_svg_nosolder():
     # every car wire passes the one slot, top to bottom in this order
     Y = {"din": 536, "com": 542, "k2": 548, "gnd": 554, "s5": 560, "ss": 566, "sg": 572}
     SX = 268
-    # AUX1 -> F1 -> Y splice -> two reds
+    # AUX3 -> F1 -> Y splice -> two reds
     o.append(line([(140, 85), (200, 85)], RED, 4)); o.append(fuse(168, 85, "F1 3 А"))
     o.append(line([(200, 85), (240, 85), (240, Y["din"]), (SX, Y["din"])], RED, 3.5))
     o.append(line([(200, 85), (234, 85), (234, Y["com"]), (SX, Y["com"])], RED, 3.5))
     o.append('<rect x="196" y="76" width="48" height="18" rx="5" fill="#ffffffdd" stroke="#c0392b" stroke-width="2"/><text x="220" y="70" class="sp" text-anchor="middle">Y</text>')
     # ground
     o.append(line([(140, 155), (222, 155), (222, Y["gnd"]), (SX, Y["gnd"])], BLK, 3))
-    # AUX2 -> D2 and relay NO -> D1, both to the ARB purple wire
+    # AUX4 -> D2 and relay NO -> D1, both to the ARB purple wire
     # the two diode lines merge in a Y (solder-seal connector) into one wire to the ARB purple wire
     M = (200, 330)
     o.append(line([(140, 235), (190, 235), (190, 300), M], RED, 3)); o.append(diode(190, 270, "down"))
@@ -309,12 +309,12 @@ def power_svg_iec():
     lab(20, T[1] + 4, "Масса", "d", "start"); L((80, T[1]), (267, T[1]), c="BK")
     L((80, T[1]), (80, T[1] + 10), c="BK"); ground(80, T[1] + 10); lab(94, T[1] + 22, "31", "c", "start")
     lab(200, T[1] - 6, "BK 0.5", "c", "start")
-    lab(20, T[2] + 4, "AUX1", "d", "start"); L((60, T[2]), (267, T[2]), c="RD")
+    lab(20, T[2] + 4, "AUX3", "d", "start"); L((60, T[2]), (267, T[2]), c="RD")
     fuse_h(110, T[2], "", ""); lab(110, T[2] + 24, "-F1 3 A", "d")
     dot(170, T[2]); L((170, T[2]), (170, T[3]), (267, T[3]), c="RD")
     lab(170, T[2] - 12, "-X2", "c")
     lab(200, T[2] - 6, "RD 0.5", "c", "start"); lab(200, T[3] - 6, "RD 0.5", "c", "start")
-    lab(20, 244, "AUX2", "d", "start"); L((60, 240), (170, 240), (170, T[4]), c="VT")
+    lab(20, 244, "AUX4", "d", "start"); L((60, 240), (170, 240), (170, T[4]), c="VT")
     diode_v(170, 268, "-V2")
     comp(20, 270, 100, 60, "-M1", "ARB CKMTA12", "")
     pinl(120, T[4], "VT", "r")
@@ -471,11 +471,11 @@ def power_svg_iec_def():
         o.append(f'<circle cx="{x}" cy="{y}" r="3" class="t"/>')
         lab(x + (dx if anchor == "start" else -dx), y + dy, t, "n", anchor)
 
-    # ---- power in: AUX1 -> -F1 -> -X7 2P -> right gland, 2 wires ----
+    # ---- power in: AUX3 -> -F1 -> -X7 2P -> right gland, 2 wires ----
     GB, GR = 100, 130                          # BK and RD through the right gland
     L((110, GB), (281, GB), c="BK"); L((110, GB), (110, GB + 6), c="BK"); ground(110, GB + 6)
     lab(98, GB + 4, "масса 31", "d", "end"); lab(266, GB - 6, "BK 0.5", "c", "end")
-    lab(20, GR + 4, "AUX1", "d", "start"); L((60, GR), (281, GR), c="RD")
+    lab(20, GR + 4, "AUX3", "d", "start"); L((60, GR), (281, GR), c="RD")
     fuse_h(95, GR, "", ""); lab(95, GR + 24, "-F1 3 A", "d")
     lab(266, GR - 6, "RD 0.5", "c", "end")
     conn(196, GB - 12, GR + 12, "-X7", "2P")
@@ -544,11 +544,11 @@ def power_svg_iec_def():
     L((150, OGY), (150, 520), c="OG"); diode_up(150, 528, "-V3"); L((150, 536), (150, 570), (70, 570), (70, 555), c="BK"); dot(150, OGY)
     L((100, 570), (100, 574), c="BK"); ground(100, 574); dot(100, 570)
     lab(20, 600, "-V3 1N4007, полоска к OG", "c", "start")
-    # compressor -M1: relay path (-V1 on -A2) and AUX2 bypass -V2 meet at -X3 on the ARB violet wire
+    # compressor -M1: relay path (-V1 on -A2) and AUX4 bypass -V2 meet at -X3 on the ARB violet wire
     MY = 700
     L((281, VTY), (244, VTY), c="VT"); L((228, VTY), (222, VTY), (222, MY), (165, MY), c="VT")
     lab(20, 618, "своя цепь, предохранитель", "c", "start"); lab(20, 632, "по своей схеме, F2 здесь нет", "c", "start")
-    lab(20, 649, "AUX2", "d", "start"); L((60, 645), (165, 645), (165, MY), c="VT")
+    lab(20, 649, "AUX4", "d", "start"); L((60, 645), (165, 645), (165, MY), c="VT")
     diode_v(165, 670, "-V2")
     o.append(f'<rect x="20" y="{MY-26}" width="100" height="60" class="b"/>'); lab(26, MY - 32, "-M1", "d", "start")
     lab(70, MY - 8, "ARB CKMTA12", "d")
@@ -576,7 +576,7 @@ def power_svg_iec_def():
              "-W1 (PORT.B) и -W3 (PORT.A): Grove-кабели, разъём у платы отрезан, жилы впаяны в плату. RD 5V от PORT.B не подключён, изолирован.",
              "-X8 выход 2P: 1 VT к ARB (через -V1 на плате и -X3), 2 OG к клапану. Левый ввод M12: VT, OG и Grove 2 м -W2. Масса клапана на шпильку у манифолда.",
              "-X6 JWPF 3P на конце -W2 у датчика: 1 RD +5 В, 2 BK GND, 3 YE сигнал. Другой конец -W2 в -A2:X4, жилы в гильзах 0,25. -C1 и -V4 на плате по желанию.",
-             "AUX2 и -V2 по своей схеме, без F2. Прошивка без изменений: те же G1, G2, G13, G15, делитель 1:5.",
+             "AUX4 и -V2 по своей схеме, без F2. Прошивка без изменений: те же G1, G2, G13, G15, делитель 1:5.",
              "Разъёмы -X7, -X8 из набора герморазъёмов, хвосты ~20 см из гермовводов, коробка отключается от жгута.")
     for i, t in enumerate(notes):
         lab(20, 968 + i * 15, t, "c", "start")
@@ -693,12 +693,12 @@ def power_svg_iec_adc():
     lab(20, T[1] + 4, "Масса", "d", "start"); L((80, T[1]), (267, T[1]), c="BK")
     L((80, T[1]), (80, T[1] + 10), c="BK"); ground(80, T[1] + 10); lab(94, T[1] + 22, "31", "c", "start")
     lab(200, T[1] - 6, "BK 0.5", "c", "start")
-    lab(20, T[2] + 4, "AUX1", "d", "start"); L((60, T[2]), (267, T[2]), c="RD")
+    lab(20, T[2] + 4, "AUX3", "d", "start"); L((60, T[2]), (267, T[2]), c="RD")
     fuse_h(110, T[2], "", ""); lab(110, T[2] + 24, "-F1 3 A", "d")
     dot(170, T[2]); L((170, T[2]), (170, T[3]), (267, T[3]), c="RD")
     lab(170, T[2] - 12, "-X2", "c")
     lab(200, T[2] - 6, "RD 0.5", "c", "start"); lab(200, T[3] - 6, "RD 0.5", "c", "start")
-    lab(20, 244, "AUX2", "d", "start"); L((60, 240), (170, 240), (170, T[4]), c="VT")
+    lab(20, 244, "AUX4", "d", "start"); L((60, 240), (170, 240), (170, T[4]), c="VT")
     diode_v(170, 268, "-V2")
     comp(20, 270, 100, 60, "-M1", "ARB CKMTA12", "")
     pinl(120, T[4], "VT", "r")

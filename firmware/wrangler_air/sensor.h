@@ -54,7 +54,7 @@ class Sensor {
   static inline uint32_t simLast = 0;
   static inline float simK = 1.0f;           // desk test: 4 = a quarter of the air volume (one wheel on the line)
   // 0.8.3 desk tests: offset from the flow (physical: the same for any volume) instead of SIM_C x rise; an open hose end
-  // (simLeak, 1/s of the gauge pressure); the compressor running without K1 (simAux = AUX2)
+  // (simLeak, 1/s of the gauge pressure); the compressor running without K1 (simAux = AUX4)
   static inline bool  simFlowOff = false;
   static inline float simLeak = 0;
   static inline bool  simAux = false;
@@ -92,7 +92,7 @@ class Averager {
   float sum_ = 0; int n_ = 0;
 };
 
-// AUX1 voltage through the 0-25 V module on G15. Tells the engine state before the compressor starts.
+// AUX3 voltage through the 0-25 V module on G15. Tells the engine state before the compressor starts.
 class Supply {
  public:
   void begin() { if (PIN_VBAT >= 0) adc2::begin(); }
@@ -107,7 +107,7 @@ class Supply {
     // hysteresis: on at onV_ (menu ENGINE ON VOLTS), off only below onV_ - ENGINE_HYST (resting battery near the threshold used to flicker)
     if (filt_ >= onV_) engOn_ = true; else if (filt_ < onV_ - ENGINE_HYST) engOn_ = false;
   }
-  // menu AUX1 TRIM: volts x trim; rawVolts() is the untrimmed value the trim editor starts from
+  // menu AUX3 TRIM: volts x trim; rawVolts() is the untrimmed value the trim editor starts from
   void  setTrim(float t) { if (t > 0) { if (filt_ > 0) filt_ *= t / trim_; trim_ = t; } }
   float trim() const { return trim_; }
   void  setEngineOnV(float v) { onV_ = v; if (filt_ >= onV_) engOn_ = true; else if (filt_ < onV_ - ENGINE_HYST) engOn_ = false; }

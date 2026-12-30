@@ -2,10 +2,10 @@
 // update() is called every loop pass; it only decides, the caller logs and acts (pump.valveStuck / pumpStuck /
 // lowVoltage, cal.fail). Logic and thresholds are the 0.5.2 ones, unchanged.
 //   VALVE CHECK  idle, both outputs off, the line falls steadily (valve or its relay stuck open). Only with VALVE.
-//   PUMP CHECK   idle, both outputs off, the line keeps rising (AUX2 bypass, a welded relay contact), or stays above
+//   PUMP CHECK   idle, both outputs off, the line keeps rising (AUX4 bypass, a welded relay contact), or stays above
 //                PCHK_HIGH for 3 s.
 //   both: one alarm per episode, re-armed after the line was steady for PCHK_REARM_S, or by a run.
-//   LOW VOLTAGE  compressor on (run, pulse or calibration), AUX1 below LOW_V for LOW_V_MS.
+//   LOW VOLTAGE  compressor on (run, pulse or calibration), AUX3 below LOW_V for LOW_V_MS.
 #pragma once
 #include <Arduino.h>
 #include "config.h"
@@ -21,7 +21,7 @@ struct GuardIn {
   bool  calActive;     // calibration is going (re-arms PUMP CHECK)
   bool  compressorOn;  // K1 on: run, pulse or calibration pumping
   bool  voltOk;        // VOLT CHECK on and a module fitted
-  float volts;         // AUX1
+  float volts;         // AUX3
 };
 
 enum class GuardEv { NONE, VALVE_STUCK, PUMP_STUCK, LOW_V };

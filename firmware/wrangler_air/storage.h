@@ -25,7 +25,7 @@ struct Settings {
   uint8_t snd   = 0;
   uint8_t rot   = 3;              // screen rotation: 1 wide knob right, 3 wide knob LEFT (owner 30.12: the default), 0 portrait knob up, 2 knob down
   bool  valve   = true;           // menu VALVE: deflate valve fitted (g_valve follows it)
-  bool  vcheck  = true;           // menu VOLT CHECK: read AUX1 through the 0-25 V module on G15
+  bool  vcheck  = true;           // menu VOLT CHECK: read AUX3 through the 0-25 V module on G15
   bool  wdog    = true;
   bool  bt      = true;           // menu BLUETOOTH: on by default (owner, 24.11; bench: 0 ADC2 fails with a phone connected)
   bool  vchk2   = true;
@@ -33,8 +33,8 @@ struct Settings {
   bool  hosechk = true;          // menu HOSE CHECK (0.8.3): valve probe before a start, rise check from an empty line
   bool  runchk  = true;           // menu RUN CHECK (0.8.3): hose off / wheel off / vent too fast during a run
   bool  econfirm = true;          // menu ENGINE CONFIRM: third press before inflating when the engine is off or unknown
-  float engV    = ENGINE_ON_V;    // menu ENGINE ON VOLTS (0.8.2): AUX1 at or above = engine runs, off below engV - ENGINE_HYST
-  float vtrim   = 1.0f;           // menu AUX1 TRIM: AUX1 volts x this, set once against a multimeter (module + ADC tolerance)
+  float engV    = ENGINE_ON_V;    // menu ENGINE ON VOLTS (0.8.2): AUX3 at or above = engine runs, off below engV - ENGINE_HYST
+  float vtrim   = 1.0f;           // menu AUX3 TRIM: AUX3 volts x this, set once against a multimeter (module + ADC tolerance)
 
   // flow offset: dynamic sensor reading minus real tyre pressure
   bool  offAuto   = true;         // true: learned; false: offManual

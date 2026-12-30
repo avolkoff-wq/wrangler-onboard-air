@@ -20,7 +20,7 @@ class Calibration {
   void start() { i_ = 0; state_ = CState::ZERO_WAIT; relay(false); tStart_ = millis(); }
   uint32_t totalMs() const { return millis() - tStart_; }
   void abort() { relay(false); state_ = CState::OFF; }
-  // main loop battery guard (AUX1 low while calibration pumps): compressor off, CAL FAILED on screen
+  // main loop battery guard (AUX3 low while calibration pumps): compressor off, CAL FAILED on screen
   void fail(const char* why) { relay(false); state_ = CState::FAILED; wlog::ev("CAL_FAIL", wlog::kv("reason", String(why))); }
   bool active() const { return state_ != CState::OFF; }
   CState state() const { return state_; }

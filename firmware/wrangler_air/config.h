@@ -1,4 +1,4 @@
-// Wrangler Onboard Air (schematic C: compressor relay, deflate valve, sensor on G13, AUX1 voltage on G15)
+// Wrangler Onboard Air (schematic C: compressor relay, deflate valve, sensor on G13, AUX3 voltage on G15)
 // All tunable numbers live here.
 #pragma once
 #include <Arduino.h>
@@ -7,7 +7,7 @@
 //   VALVE (deflate valve fitted, schematic C), DEMO (virtual tyres for the desk, never saved, off at every power-up).
 // The USB serial log, LIVE stream and commands are always on.
 #define BENCH_USB 1
-#define FW_VERSION "1.1.0"   // owner 30.12: one number for the main unit, the remote and the app; 1.0.0 the first release of the three together (before: 0.9.1)
+#define FW_VERSION "1.1.1"   // owner 30.12: one number for the main unit, the remote and the app; 1.0.0 the first release of the three together (before: 0.9.1)
 inline bool g_valve = true;     // menu VALVE, saved (Settings::valve)
 inline bool g_demo  = false;    // menu DEMO, RAM only
 inline float g_fakeV = -1;      // USB "fake <bar>": pin voltage the sensor pretends to read (< 0 = off), RAM only
@@ -24,19 +24,19 @@ constexpr int PIN_K1       = 2;   // G2, PORT.B yellow: M5 Mini Relay (DIN) / K1
 constexpr int PIN_SENSOR   = 13;  // G13, PORT.A yellow: sensor output 0-3.3 V (ADC2: not read while Wi-Fi is on, OTA only)
 constexpr int PIN_K4       = 1;   // G1, PORT.B white: Unit 2Relay relay 1 (far end) -> deflate valve -Y1; kept LOW without VALVE
 #define SENSOR_PIN_NAME "G13"
-constexpr int PIN_VBAT     = 15;  // G15, PORT.A white: module 0-25 V (-A3) on AUX1, divider 1:5. ADC2 like G13
+constexpr int PIN_VBAT     = 15;  // G15, PORT.A white: module 0-25 V (-A3) on AUX3, divider 1:5. ADC2 like G13
 constexpr int PIN_ENC_A    = 41;
 constexpr int PIN_ENC_B    = 40;
 constexpr int PIN_BTN      = 42;  // encoder push, active LOW
 constexpr int PIN_HOLD     = 46;  // power hold, HIGH = stay on
 
-// ---------- supply voltage (AUX1) ----------
+// ---------- supply voltage (AUX3) ----------
 constexpr float VBAT_DIV     = 5.0f;   // module 0-25 V: 7.5k / 30k
 constexpr float VBAT_MIN_V   = 6.0f;   // below: no module fitted, engine state unknown -> plain "ENGINE ON?" reminder
-constexpr float VTRIM_MIN = 0.85f, VTRIM_MAX = 1.15f;   // menu AUX1 TRIM range (module + ADC tolerance is a few %)
+constexpr float VTRIM_MIN = 0.85f, VTRIM_MAX = 1.15f;   // menu AUX3 TRIM range (module + ADC tolerance is a few %)
 constexpr float ENGINE_HYST  = 0.2f;   // engine counts as off again only below ENGINE_ON_V - this (no flicker at the threshold)
 constexpr float SENSOR_TAU_MS = 90.0f;  // sensor filter time constant (was 0.2 per 20 ms pass), from the measured pass time
-constexpr float VBAT_TAU_MS   = 390.0f; // AUX1 filter (was 0.05 per 20 ms pass): ignores cranking dips and relay clicks
+constexpr float VBAT_TAU_MS   = 390.0f; // AUX3 filter (was 0.05 per 20 ms pass): ignores cranking dips and relay clicks
 inline volatile uint8_t g_sndSeq = 0, g_sndId = 0;   // the last sound started (sound.h ids), +1 per sound: the phone plays the same (0.7.6)
 inline uint32_t g_loopMaxMs = 0;        // longest main-loop pass since the last RUN start, logged in END
 constexpr float ENGINE_ON_V  = 13.0f;  // default of menu ENGINE ON VOLTS (0.8.2): at or above, alternator charging, engine runs -> no question before inflating (13.2 until 0.8.1: the module reads 0.1-0.3 V low)
@@ -60,7 +60,7 @@ constexpr int      PCHK_UP       = 6;
 constexpr float    PCHK_HIGH     = 5.0f;
 constexpr int      PCHK_REARM_S  = 30;     // after an alarm: the line must hold still this long before the next one   // or: idle and the line above this for 3 s (hoses off, the ARB fills the closed manifold fast)
 // 0.8.3, owner 10.12: the ARB manifold has quick couplers with shut-off valves, so with the hoses off it still holds air
-// (the last tyre pressure, or the ARB cut-out after AUX2). ~0.2 L instead of ~210 L: everything runs 1000x faster.
+// (the last tyre pressure, or the ARB cut-out after AUX4). ~0.2 L instead of ~210 L: everything runs 1000x faster.
 // HOSE CHECK (menu, default on): before any start with air on the line, open the valve PROBE_MS, close it, settle, measure.
 // Tyres on the line lose ~0.005 bar; the manifold alone empties. Fell more than PROBE_DROP: ERR NO_HOSE, compressor never on.
 constexpr float    PROBE_MIN_BAR = 0.15f;   // below this there is nothing to probe (the "no air" screen covers presets)
@@ -87,7 +87,7 @@ constexpr float    VENT_FAST_K   = 0.80f;
 constexpr float    VENT_FAST_MIN = 0.10f;   // bar
 // PUMP CHECK in a run (0.8.3): during a settle pause both outputs are off, the line only relaxes down (flow offset) or
 // recovers a little after a vent. Rising faster than AUX_RISE for AUX_HITS checks after AUX_AFTER_MS: the compressor runs
-// without us (AUX2, welded relay): ERR PUMP_ON. The pause before the start counts too (AUX2 already on).
+// without us (AUX4, welded relay): ERR PUMP_ON. The pause before the start counts too (AUX4 already on).
 constexpr float    AUX_RISE      = 0.030f;  // bar/s; the ARB on 4 tyres adds ~0.05
 constexpr int      AUX_HITS      = 8;       // x 250 ms = 2 s
 constexpr uint32_t AUX_AFTER_MS  = 2000;

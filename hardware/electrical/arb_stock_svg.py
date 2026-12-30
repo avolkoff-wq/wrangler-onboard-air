@@ -73,7 +73,7 @@ ln(580, 500, 700, 500, RED, 2, '8 5'); tx(590, 492, 'RED: +12 В, заглуши
 # our side
 ln(250, py, 540, py, PUR, 5); tx(330, py - 10, 'PUR: наш сигнал', 14, c=PUR, b=True)
 rect(30, py - 60, 220, 120, c=PUR, sw=2.5); tx(140, py - 34, 'Наш VT (+12 В)', 17, 'middle', c=PUR, b=True)
-tx(140, py - 10, 'K2 плата -A2 → -V1', 14, 'middle'); tx(140, py + 12, 'AUX2 → -V2', 14, 'middle'); tx(140, py + 34, 'катоды вместе', 13, 'middle', c='#444')
+tx(140, py - 10, 'K2 плата -A2 → -V1', 14, 'middle'); tx(140, py + 12, 'AUX4 → -V2', 14, 'middle'); tx(140, py + 34, 'катоды вместе', 13, 'middle', c='#444')
 ln(250, 560, 540, 560, '#111', 3); tx(290, 552, 'BLK: масса клапана', 14, b=True)
 rect(30, 530, 220, 60, sw=2); tx(140, 555, 'Y1 клапан спуска', 15, 'middle', b=True); tx(140, 576, '+12 В: OG от -X8:2', 13, 'middle', c='#444')
 # cut point on the control pigtail

@@ -30,11 +30,11 @@ class MenuList(val group: Int, val cursor: Int, val title: String, val rows: Lis
             return MenuList(if (g == 255) -1 else g, cur, title, rows)
         }
 
-        /** "CALIBRATE GAUGE" -> "Calibrate gauge", keeping AUX1, Wi-Fi and the like */
+        /** "CALIBRATE GAUGE" -> "Calibrate gauge", keeping AUX3, Wi-Fi and the like */
         fun nice(s: String): String {
             if (s.isEmpty() || s.any { it.isLowerCase() } || s.any { it.isDigit() }) return s   // 285/70R17, 0.80 stay as they are
             val words = s.lowercase().split(" ").map { w ->
-                when (w) { "aux1" -> "AUX1"; "aux2" -> "AUX2"; "wifi" -> "Wi-Fi"; "bluetooth" -> "Bluetooth"; "demo" -> "Demo"; else -> w }
+                when (w) { "aux3" -> "AUX3"; "aux4" -> "AUX4"; "wifi" -> "Wi-Fi"; "bluetooth" -> "Bluetooth"; "demo" -> "Demo"; else -> w }
             }.joinToString(" ")
             return words.replaceFirstChar { it.uppercase() }
         }

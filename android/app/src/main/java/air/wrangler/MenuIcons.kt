@@ -27,8 +27,8 @@ object MenuIcons {
         "CALIBRATE GAUGE" -> "CALIB"; "LEARN TEST" -> "LEARN"; "SENSOR LIVE" -> "SENSOR"; "OUTPUT TEST" -> "OUTPUTS"; "DEMO MODE" -> "DEMO"
         "COMPRESSOR HOURS" -> "HOURS"; "FORGET LEARNING" -> "FORGET"; "VERSION + VALUES" -> "VERSION"; "WIFI UPDATE + LOG" -> "UPDATE"
         "WIFI PASSWORD" -> "WIFI PW"; "BLUETOOTH" -> "BT"; "VALVE FITTED" -> "VALVE"; "HOSE CHECK" -> "HOSES"; "RUN CHECK" -> "RUN CHK"
-        "STUCK VALVE ALARM" -> "V ALARM"; "STUCK PUMP ALARM" -> "P ALARM"; "READ AUX1 VOLTS" -> "AUX1 V"; "ASK IF ENGINE OFF" -> "ENGINE?"
-        "ENGINE ON VOLTS" -> "ENG V"; "HANG RESTART" -> "WDOG"; "AUX1 VOLT TRIM" -> "V TRIM"; "FLOW OFFSET" -> "OFFSET"; "OFFSET LIMIT" -> "LIMIT"
+        "STUCK VALVE ALARM" -> "V ALARM"; "STUCK PUMP ALARM" -> "P ALARM"; "READ AUX3 VOLTS" -> "AUX3 V"; "ASK IF ENGINE OFF" -> "ENGINE?"
+        "ENGINE ON VOLTS" -> "ENG V"; "HANG RESTART" -> "WDOG"; "AUX3 VOLT TRIM" -> "V TRIM"; "FLOW OFFSET" -> "OFFSET"; "OFFSET LIMIT" -> "LIMIT"
         "SETTLE TIME" -> "SETTLE"; "REMOTE SOUND" -> "R SOUND"; "REMOTE OFF" -> "R OFF"; "UPDATE FROM REMOTE" -> "R UPDATE"; "RESET ALL" -> "RESET"; "PUMP TUNING" -> "TUNING"; "ROUGH ROAD" -> "ROUGH"; "RECOVERY" -> "RECOV"
         else -> label
     }
@@ -94,11 +94,11 @@ object MenuIcons {
             "RUN CHECK" -> { arc(24f, 28f, 18f, 180f, 360f); line(24f, 28f, 32f, 16f); line(14f, 40f, 20f, 46f, 32f, 34f) }
             "STUCK VALVE ALARM" -> { bowtie(4f, 30f, 20f, 10f); warn() }
             "STUCK PUMP ALARM" -> { box(4f, 10f, 24f, 18f, 4f); line(28f, 19f, 34f, 19f); line(8f, 28f, 8f, 34f); line(24f, 28f, 24f, 34f); warn() }
-            "READ AUX1 VOLTS" -> bolt(0f, 0f, 1f, col)
+            "READ AUX3 VOLTS" -> bolt(0f, 0f, 1f, col)
             "ASK IF ENGINE OFF" -> { box(8f, 16f, 26f, 18f, 3f); line(34f, 22f, 40f, 22f, 40f, 30f, 34f, 30f); line(14f, 16f, 14f, 10f, 24f, 10f); line(21f, 10f, 21f, 16f) }
             "ENGINE ON VOLTS" -> { box(6f, 14f, 32f, 22f, 3f); line(38f, 21f, 42f, 21f, 42f, 29f, 38f, 29f); bolt(9f, 12f, 0.55f, card) }
             "HANG RESTART" -> { arc(24f, 24f, 16f, 40f, 330f); line(40f, 14f, 40f, 24f, 30f, 24f) }
-            "AUX1 VOLT TRIM" -> { bolt(-6f, 0f, 0.8f, col); line(30f, 40f, 44f, 40f); box(34f, 35f, 6f, 10f, 2f) }
+            "AUX3 VOLT TRIM" -> { bolt(-6f, 0f, 0.8f, col); line(30f, 40f, 44f, 40f); box(34f, 35f, 6f, 10f, 2f) }
             "FLOW OFFSET" -> { line(6f, 34f, 42f, 34f); line(10f, 26f, 36f, 10f); line(28f, 10f, 36f, 10f, 36f, 18f); line(10f, 34f, 10f, 26f) }
             "OFFSET LIMIT" -> { line(6f, 30f, 30f, 30f); line(24f, 24f, 30f, 30f, 24f, 36f); line(38f, 10f, 38f, 40f) }
             "SETTLE TIME" -> { line(12f, 6f, 36f, 6f); line(12f, 42f, 36f, 42f); line(14f, 6f, 34f, 24f, 14f, 42f); line(34f, 6f, 14f, 24f, 34f, 42f) }

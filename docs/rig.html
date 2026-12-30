@@ -50,15 +50,15 @@ ol li{margin:6px 0}
     <path class="w p" d="M44 200 V136 H150"/>
     <path class="w p" d="M190 136 H230"/>
     <circle cx="230" cy="136" r="4" class="dot"/>
-    <!-- AUX1 switch -->
+    <!-- AUX3 switch -->
     <path class="w p" d="M230 136 V96 H262"/>
     <circle cx="266" cy="96" r="4" class="dot"/><line x1="268" y1="96" x2="298" y2="82" stroke="var(--fg)" stroke-width="3"/><circle cx="302" cy="96" r="4" class="dot"/>
-    <text x="284" y="70" text-anchor="middle" class="lbl">AUX1</text>
+    <text x="284" y="70" text-anchor="middle" class="lbl">AUX3</text>
     <path class="w p" d="M306 96 H400"/>
-    <!-- AUX2 switch -->
+    <!-- AUX4 switch -->
     <path class="w p" d="M230 136 V176 H262"/>
     <circle cx="266" cy="176" r="4" class="dot"/><line x1="268" y1="176" x2="298" y2="162" stroke="var(--fg)" stroke-width="3"/><circle cx="302" cy="176" r="4" class="dot"/>
-    <text x="284" y="200" text-anchor="middle" class="lbl">AUX2</text>
+    <text x="284" y="200" text-anchor="middle" class="lbl">AUX4</text>
     <!-- D2 -->
     <path class="w p" d="M306 176 H330"/>
     <polygon points="330,166 330,186 348,176" fill="var(--card)" stroke="var(--fg)" stroke-width="2"/><line x1="349" y1="166" x2="349" y2="186" stroke="var(--fg)" stroke-width="3"/>
@@ -73,7 +73,7 @@ ol li{margin:6px 0}
     <text x="520" y="190" text-anchor="middle" class="lbl" style="fill:#e7f1ea">Perma-Proto</text>
     <text x="520" y="208" text-anchor="middle" class="sm" style="fill:#cfe3d4">K1 · K4 · R1-R4</text>
     <!-- J1 terminals (left) -->
-    <g class="sm"><text x="438" y="100" style="fill:#fff">AUX1</text><text x="438" y="124" style="fill:#fff">→K2</text><text x="438" y="148" style="fill:#fff">GND</text><text x="438" y="172" style="fill:#fff">→K4</text></g>
+    <g class="sm"><text x="438" y="100" style="fill:#fff">AUX3</text><text x="438" y="124" style="fill:#fff">→K2</text><text x="438" y="148" style="fill:#fff">GND</text><text x="438" y="172" style="fill:#fff">→K4</text></g>
     <circle cx="430" cy="96" r="5" fill="#f2c14e"/><circle cx="430" cy="120" r="5" fill="#f2c14e"/><circle cx="430" cy="144" r="5" fill="#f2c14e"/><circle cx="430" cy="168" r="5" fill="#f2c14e"/>
     <path class="w p" d="M400 96 H425"/>
         <path class="w g" d="M390 500 V144 H425"/>
@@ -151,7 +151,7 @@ ol li{margin:6px 0}
       <tr><td>Потенциометр 10k, 10 оборотов, 3590S-2-103L</td><td>датчик давления: 0.5-4.5V на SIG</td><td><a href="https://www.amazon.de/dp/B07VWQJSC3" target="_blank">Taiss 3590S-2-103L</a></td></tr>
       <tr><td>Мини-вольтметр 0.28", 3 провода</td><td>цифровая индикация «датчика»</td><td><a href="https://www.amazon.de/dp/B0BWLWLRN8" target="_blank">GTIWUNG, 6 шт.</a></td></tr>
       <tr><td>Реле 12V 4-pin с колодкой</td><td>вместо силового реле ARB K2</td><td><a href="https://www.amazon.de/dp/B0778DYRLR" target="_blank">Gebildet JD1912, 2 шт.</a></td></tr>
-      <tr><td>2 тумблера, держатель предохранителя 2 A, светодиод 12V, 2 × 1N4007</td><td>AUX1, AUX2, защита, «компрессор», D2 и D3</td><td>любой магазин электроники</td></tr>
+      <tr><td>2 тумблера, держатель предохранителя 2 A, светодиод 12V, 2 × 1N4007</td><td>AUX3, AUX4, защита, «компрессор», D2 и D3</td><td>любой магазин электроники</td></tr>
       <tr><td>Аккумулятор 12V или лабораторный блок</td><td>питание как в машине</td><td>есть</td></tr>
     </tbody>
   </table></div>
@@ -160,13 +160,13 @@ ol li{margin:6px 0}
 
   <h2>Порядок проверки</h2>
   <ol>
-    <li>Сначала без платы: AUX2 включён, реле щёлкает, светодиод горит. Так проверен обход через D2.</li>
-    <li>Плата и DinMeter на месте, AUX1 включён: DinMeter загрузился, реле не щёлкнуло.</li>
+    <li>Сначала без платы: AUX4 включён, реле щёлкает, светодиод горит. Так проверен обход через D2.</li>
+    <li>Плата и DinMeter на месте, AUX3 включён: DinMeter загрузился, реле не щёлкнуло.</li>
     <li>Потенциометр 0.50V → на экране 0.0 bar; 1.08V → 1.0; 1.66V → 2.0; 2.24V → 3.0.</li>
     <li>Вынуть провод SIG: ERR SENSOR, реле не включается.</li>
     <li>Цель 2.0, потенциометр на 1.08V, нажать: реле включилось, на экране «~ bar». Поднимать потенциометр: реле отпустит, когда «~» дойдёт до 1.9.</li>
     <li>Не трогать потенциометр 60 с во время подкачки: ERR NO RISE.</li>
-    <li>AUX1 и AUX2 вместе: всё работает, плюс от K1 не уходит в AUX2.</li>
+    <li>AUX3 и AUX4 вместе: всё работает, плюс от K1 не уходит в AUX4.</li>
     <li>Меню UPDATE: телефон подключается к WranglerAir, файл .bin заливается.</li>
   </ol>
   <p class="lead">Подробная таблица и прошивка без датчика: <code>docs/bench.md</code> и <code>firmware/bin/wrangler_air.bin</code> с пунктом меню DEMO.</p>

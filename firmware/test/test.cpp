@@ -195,7 +195,7 @@ static int regressions() {
     snprintf(m, sizeof m, "battery guard: 11.0 V with the compressor on stops after 2 s (%d ms)", lowAt);
     check(lowAt >= 1980 && lowAt <= 2100, m);
   }
-  {   // 25 (item 9): AUX1 hysteresis and trim
+  {   // 25 (item 9): AUX3 hysteresis and trim
     Supply sp; sp.begin();
     adc2::stubFailOf8 = 0;
     auto at = [&](float v) { adc2::stubMv[PIN_VBAT] = (int)lroundf(v / VBAT_DIV * 1000.0f); for (int i = 0; i < 200; i++) { g_ms += 20; sp.update(); } };
@@ -205,7 +205,7 @@ static int regressions() {
     at(V - 0.3f); const bool on3 = sp.engineOn();     // below the band: off
     at(V - 0.1f); const bool on4 = sp.engineOn();     // coming up inside the band: still off
     sp.setTrim(1.02f); at(13.0f); const float tv = sp.volts();
-    char m[140]; snprintf(m, sizeof m, "AUX1: on %.1f, stays on %.1f, off %.1f, stays off %.1f; trim 1.02 x 13.0 = %.2f V", V + 0.2f, V - 0.1f, V - 0.3f, V - 0.1f, tv);
+    char m[140]; snprintf(m, sizeof m, "AUX3: on %.1f, stays on %.1f, off %.1f, stays off %.1f; trim 1.02 x 13.0 = %.2f V", V + 0.2f, V - 0.1f, V - 0.3f, V - 0.1f, tv);
     check(on1 && on2 && !on3 && !on4 && fabsf(tv - 13.26f) < 0.03f, m);
   }
   {   // 26: HIGHWAY follows the tyre size
@@ -285,7 +285,7 @@ static int regressions() {
     Preferences::floats().clear(); Preferences::keepFloats() = false;
   }
   printf("==== regressions (0.8.3 HOSE CHECK / RUN CHECK)\n");
-  {   // 34-43: hoses off (closed manifold ~0.2 L = simK 1000), hose off / wheel off / AUX2 / vent too fast during a run
+  {   // 34-43: hoses off (closed manifold ~0.2 L = simK 1000), hose off / wheel off / AUX4 / vent too fast during a run
     auto fresh = [&](Settings& st, Pump& p, Sensor& s) { g_demo = true; g_fakeV = -1; g_valve = true; p.begin(&s, &st);
       Sensor::simFlowOff = true; Sensor::simLeak = 0; Sensor::simAux = false; Sensor::simK = 1; };
     auto stepUntil = [&](Pump& p, Sensor& s, auto cond, uint32_t maxMs) { uint32_t t0 = g_ms; while (p.busy() && !cond() && g_ms - t0 < maxMs) step(p, s, 20); };
@@ -296,10 +296,10 @@ static int regressions() {
       snprintf(m, sizeof m, "manifold 2.3 bar, hoses off: ERR %s, starts %d (NO_HOSE, 0)", errName(p.error()), p.starts());
       check(p.error() == PErr::NO_HOSE && p.starts() == 0, m); p.clearResult(); g_ms += 5000;
     }
-    {   // AUX2 filled the manifold to 7 bar: same, no compressor, no ERR OVER
+    {   // AUX4 filled the manifold to 7 bar: same, no compressor, no ERR OVER
       Settings st; Sensor s; Pump p; fresh(st, p, s);
       Sensor::simK = 1000; Sensor::simP = 7.0f; st.target = 2.5f; s.update(); p.start(); runToEnd(p, s);
-      snprintf(m, sizeof m, "manifold 7 bar after AUX2: ERR %s, starts %d (NO_HOSE, 0)", errName(p.error()), p.starts());
+      snprintf(m, sizeof m, "manifold 7 bar after AUX4: ERR %s, starts %d (NO_HOSE, 0)", errName(p.error()), p.starts());
       check(p.error() == PErr::NO_HOSE && p.starts() == 0, m); p.clearResult(); g_ms += 5000;
     }
     {   // CUSTOM from 0 bar, hoses off: the compressor runs about a second, then NO_HOSE
@@ -346,20 +346,20 @@ static int regressions() {
       snprintf(m, sizeof m, "chuck off in MAIN: ERR %s, rate %.4f -> %.4f, offset %.3f -> %.3f (WHEEL_OFF, unchanged)", errName(p.error()), r0, st.rate, o0, st.offset);
       check(p.error() == PErr::WHEEL_OFF && st.rate == r0 && st.offset == o0, m); p.clearResult(); g_ms += 5000;
     }
-    {   // AUX2 switched on in the pause after MAIN: PUMP_ON, learning untouched
+    {   // AUX4 switched on in the pause after MAIN: PUMP_ON, learning untouched
       Settings st; Sensor s; Pump p; fresh(st, p, s);
       Sensor::simP = 1.0f; st.target = 2.4f; s.update(); p.start(); runToEnd(p, s); p.clearResult(); g_ms += 5000;   // learn
       const float r0 = st.rate, b0 = st.bias;
       Sensor::simP = 0.8f; st.target = 2.4f; s.update(); p.start();
       stepUntil(p, s, [&] { return p.state() == PState::SETTLE && p.starts() > 0; }, 120000);
       Sensor::simAux = true; runToEnd(p, s); Sensor::simAux = false; s.update();
-      snprintf(m, sizeof m, "AUX2 on in the pause: ERR %s, rate %.4f -> %.4f, bias %.3f -> %.3f (PUMP_ON, unchanged)", errName(p.error()), r0, st.rate, b0, st.bias);
+      snprintf(m, sizeof m, "AUX4 on in the pause: ERR %s, rate %.4f -> %.4f, bias %.3f -> %.3f (PUMP_ON, unchanged)", errName(p.error()), r0, st.rate, b0, st.bias);
       check(p.error() == PErr::PUMP_ON && st.rate == r0 && st.bias == b0, m); p.clearResult(); g_ms += 5000;
     }
-    {   // AUX2 already on before the start: PUMP_ON before the compressor or the valve
+    {   // AUX4 already on before the start: PUMP_ON before the compressor or the valve
       Settings st; Sensor s; Pump p; fresh(st, p, s);
       Sensor::simP = 1.0f; st.target = 2.4f; Sensor::simAux = true; s.update(); p.start(); runToEnd(p, s); Sensor::simAux = false;
-      snprintf(m, sizeof m, "AUX2 on before the start: ERR %s, starts %d, vents %d (PUMP_ON, 0, 0)", errName(p.error()), p.starts(), p.vents());
+      snprintf(m, sizeof m, "AUX4 on before the start: ERR %s, starts %d, vents %d (PUMP_ON, 0, 0)", errName(p.error()), p.starts(), p.vents());
       check(p.error() == PErr::PUMP_ON && p.starts() == 0, m); p.clearResult(); g_ms += 5000;
     }
     {   // deflate learned on 4 tyres, then only 2 on the line: VENT_FAST after the first vent, tauD untouched

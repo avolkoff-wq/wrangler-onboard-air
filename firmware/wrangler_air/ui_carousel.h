@@ -249,7 +249,7 @@ String shortEntry(int e, const String& label) {
     case M_DEMO: return "DEMO"; case M_HOURS: return "HOURS"; case M_RESET: return "FORGET"; case M_VERSION: return "VERSION";
     case M_UPDATE: return "UPDATE"; case M_WIFIPASS: return "WIFI PW"; case M_BT: return "BT";
     case M_VALVE: return "VALVE"; case M_HOSECHK: return "HOSES"; case M_RUNCHK: return "RUN CHK"; case M_VSTUCK: return "V ALARM";
-    case M_PSTUCK: return "P ALARM"; case M_VCHECK: return "AUX1 V"; case M_ECONF: return "ENGINE?"; case M_ENGV: return "ENG V";
+    case M_PSTUCK: return "P ALARM"; case M_VCHECK: return "AUX3 V"; case M_ECONF: return "ENGINE?"; case M_ENGV: return "ENG V";
     case M_WDOG: return "WDOG"; case M_VTRIM: return "V TRIM"; case M_OFFSET: return "OFFSET"; case M_OFFMAX: return "LIMIT";
     case M_SETTLE: return "SETTLE"; case M_PRESET_RESET: return "RESET"; case M_SCREEN: return "SCREEN"; case M_SOUND: return "SOUND"; case M_RSOUND: return "R SOUND"; case M_ROFF: return "R OFF"; case M_RUPDATE: return "R UPDATE"; case M_UNITS: return "UNITS";
     case M_TYRE: return "TYRE"; case M_EXIT: return "EXIT";
@@ -452,7 +452,7 @@ void drawOutTest() {
       const String pt = sensor.fault() ? String("FAULT") : String(fmt(sensor.bar(settings.calA, settings.calB))) + " " + unitName();
       const String on = pump.pulsing() ? String("ON ") + String((pump.pulseLeft() + 999) / 1000) + " S" : String("");
       listPanel(P, on.length() ? on : String("OUTPUTS"), pt, sensor.fault() ? TFT_RED : TFT_GREENYELLOW,
-                supply.fitted() ? String("AUX1 ") + String(supply.volts(), 1) + " V" : String("AUX1 --"));
+                supply.fitted() ? String("AUX3 ") + String(supply.volts(), 1) + " V" : String("AUX3 --"));
     });
   push();
 }
@@ -504,19 +504,19 @@ void drawEdit() {
   drawLines({ {val, F_LARGE, TFT_GREENYELLOW, F_MID}, {hint, F_SMALL, TFT_LIGHTGREY} }, b.top, b.bot);
   push();
 }
-// menu AUX1 TRIM: the AUX1 volts as shown after the trim; set them to what a multimeter reads on AUX1
+// menu AUX3 TRIM: the AUX3 volts as shown after the trim; set them to what a multimeter reads on AUX3
 void drawTrim(float shown, float trim) {
-  const CardBox b = cardScreen(IC_ITEM + M_VTRIM, "AUX1: MATCH THE METER", TFT_CYAN, "press: save  hold: back  turn: 0.05 V");
+  const CardBox b = cardScreen(IC_ITEM + M_VTRIM, "AUX3: MATCH THE METER", TFT_CYAN, "press: save  hold: back  turn: 0.05 V");
   drawLines({ {String(shown, 2) + " V", F_LARGE, TFT_GREENYELLOW, F_MID}, {"trim x" + String(trim, 3), F_SMALL, TFT_LIGHTGREY} }, b.top, b.bot);
   push();
 }
-// menu ENGINE ON VOLTS: AUX1 at or above this = engine runs (no extra press before inflating), off again below it - 0.2 V
+// menu ENGINE ON VOLTS: AUX3 at or above this = engine runs (no extra press before inflating), off again below it - 0.2 V
 void drawEngV(float v) {
   const bool def = fabsf(v - ENGINE_ON_V) < 0.05f;
   const CardBox b = cardScreen(IC_ITEM + M_ENGV, "ENGINE RUNS FROM", TFT_CYAN, "press: save  hold: back  turn: 0.1 V");
   drawLines({ {String(v, 1) + " V", F_LARGE, TFT_GREENYELLOW, F_MID},
               {"OFF BELOW " + String(v - ENGINE_HYST, 1) + " V", F_SMALL, TFT_LIGHTGREY},
-              {supply.fitted() ? "AUX1 NOW " + String(supply.volts(), 1) + " V" : (def ? String("= DEFAULT") : "DEFAULT " + String(ENGINE_ON_V, 1) + ": PRESS 1 S"), F_SMALL, C_LGREY} }, b.top, b.bot);
+              {supply.fitted() ? "AUX3 NOW " + String(supply.volts(), 1) + " V" : (def ? String("= DEFAULT") : "DEFAULT " + String(ENGINE_ON_V, 1) + ": PRESS 1 S"), F_SMALL, C_LGREY} }, b.top, b.bot);
   push();
 }
 // menu PRESETS, one preset: its scene and name, the value being set, the factory value; the tyre size in the corner
@@ -624,14 +624,14 @@ void drawHours(bool confirm) {
   push();
 }
 
-// pressure first, then the sensor's output voltage, the raw reading and the AUX1 supply; no hint card (any press: back)
+// pressure first, then the sensor's output voltage, the raw reading and the AUX3 supply; no hint card (any press: back)
 void drawSensor() {
   const float vs = sensor.vG1() * DIVIDER;
   const CardBox b = cardScreen(IC_ITEM + M_SENSOR, "PRESSURE SENSOR", TFT_CYAN, "");
   drawLines({ {sensor.fault() ? String("OUT OF RANGE") : String(fmt(sensor.bar(settings.calA, settings.calB))) + " " + unitName(), F_MID, sensor.fault() ? TFT_RED : TFT_GREENYELLOW},
               {"sensor output " + String(vs, 2) + " V", F_SMALL, TFT_WHITE, &fonts::Font2},
               {"before calibration " + String(sensor.rawBar(), 2) + " bar", F_SMALL, C_LGREY, &fonts::Font2},
-              {supply.fitted() ? "AUX1 " + String(supply.volts(), 1) + " V" + (supply.engineOn() ? ", engine on" : ", engine off") : String("AUX1: no reading"), F_SMALL, C_LGREY, &fonts::Font2} }, b.top, b.bot);
+              {supply.fitted() ? "AUX3 " + String(supply.volts(), 1) + " V" + (supply.engineOn() ? ", engine on" : ", engine off") : String("AUX3: no reading"), F_SMALL, C_LGREY, &fonts::Font2} }, b.top, b.bot);
   push();
 }
 

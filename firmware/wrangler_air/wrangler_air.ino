@@ -8,7 +8,7 @@
 //   turn            pick a typical pressure: HIGHWAY 2.5, ROUGH ROAD 1.8, GRAVEL 1.5, TRAIL 1.2, ROCK 1.0, SAND 0.8,
 //                   RECOVERY 0.5 bar, CUSTOM x.x (config.h PRESETS); LOW shown below 0.8
 //   press           (released within 0.5 s) two-press start: the first press arms (only when the screen says INFLATE
-//                   or DEFLATE): "PRESS AGAIN: START" with a 3 s bar (INFLATE: AUX1 >= 13.0 V on G15 = engine runs, nothing extra;
+//                   or DEFLATE): "PRESS AGAIN: START" with a 3 s bar (INFLATE: AUX3 >= 13.0 V on G15 = engine runs, nothing extra;
 //                   below it red "ENGINE OFF", the second press is the confirmation; no 0-25 V module = "ENGINE ON?" reminder); a second press within 3 s starts. A turn, a
 //                   long press or 3 s without a press disarm (log ARM_CANCEL). While running one press stops at once.
 //                   On CUSTOM the first press opens the value: turn 0.1 bar steps, press OK = save and arm,
@@ -83,8 +83,8 @@ enum MenuItem { M_CAL, M_LEARN, M_SENSOR, M_OUTPUT, M_DEMO, M_UNITS, M_TYRE, M_O
   M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET, M_ENGV, M_HOSECHK, M_RUNCHK, M_SOUND, M_RSOUND, M_ROFF, M_RUPDATE, M_COUNT };   // 1.1.0: UPDATE FROM REMOTE   // 0.9.1: SOUND, REMOTE SOUND, REMOTE OFF   // 0.8.3: HOSE CHECK, RUN CHECK   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
 // 0.7.2, owner: names that explain themselves (labels only, NVS keys unchanged); same order as MenuItem
 const char* const MENU[] = {"CALIBRATE GAUGE", "LEARN TEST", "SENSOR LIVE", "OUTPUT TEST", "DEMO MODE", "UNITS", "TYRE",
-  "FLOW OFFSET", "OFFSET LIMIT", "SETTLE TIME", "VALVE FITTED", "STUCK VALVE ALARM", "STUCK PUMP ALARM", "READ AUX1 VOLTS",
-  "AUX1 VOLT TRIM", "ASK IF ENGINE OFF", "HANG RESTART", "SCREEN", "FORGET LEARNING", "WIFI UPDATE + LOG", "WIFI PASSWORD",
+  "FLOW OFFSET", "OFFSET LIMIT", "SETTLE TIME", "VALVE FITTED", "STUCK VALVE ALARM", "STUCK PUMP ALARM", "READ AUX3 VOLTS",
+  "AUX3 VOLT TRIM", "ASK IF ENGINE OFF", "HANG RESTART", "SCREEN", "FORGET LEARNING", "WIFI UPDATE + LOG", "WIFI PASSWORD",
   "BLUETOOTH", "VERSION + VALUES", "COMPRESSOR HOURS", "EXIT",
   "", "", "", "", "", "", "", "", "RESET ALL", "ENGINE ON VOLTS", "HOSE CHECK", "RUN CHECK", "SOUND", "REMOTE SOUND", "REMOTE OFF", "UPDATE FROM REMOTE"};   // preset rows are named from PRESETS (ui_screens.h menuRow)
 const int MENU_N = sizeof(MENU) / sizeof(MENU[0]);
@@ -128,7 +128,7 @@ const int OMX_N = 25;                     // OFFSET MAX: index 0 = AUTO, 1..25 =
 float omxVal(int i) { return OFFMAX_LO - 0.05f + i * 0.05f; }
 int editItem = M_OFFSET, editIdx = 0;
 float customEdit = 2.0f;   // value being set on the CUSTOM screen
-float trimEdit = 1.0f;     // AUX1 TRIM being set
+float trimEdit = 1.0f;     // AUX3 TRIM being set
 float engVEdit = ENGINE_ON_V;   // ENGINE ON VOLTS being set
 int customStep = 0;        // CUSTOM screen: 0 = pressure, 1 = number of wheels
 uint8_t customWheels = 4;
@@ -203,7 +203,7 @@ IdleDir idleDir(float bar) {
   if (now < bar) return D_UP;
   return DEFLATE ? D_DOWN : D_ABOVE;                                   // inflate-only builds do nothing above the target
 }
-// engine state before the compressor starts (menu VOLT CHECK / ENGINE CONFIRM, AUX1 on G15)
+// engine state before the compressor starts (menu VOLT CHECK / ENGINE CONFIRM, AUX3 on G15)
 Eng engine() {
   if (!settings.vcheck) return Eng::NOCHECK;
   if (!supply.fitted()) return Eng::NOMOD;
@@ -312,7 +312,7 @@ void benchCommand(String c) {
                   PRESETS[settings.preset].name, settings.target, sensor.bar(settings.calA, settings.calB), sensor.vG1() * DIVIDER,
                   sensor.fault() ? " FAULT" : "", (int)pump.state(), (int)pump.error());
     Serial.printf("# ADC2 failed samples since the last RUN: %lu%s\n", (unsigned long)adc2::fails, sensor.adcFault() ? "  (sensor ADC fault)" : "");
-    Serial.printf("# AUX1 %.2f V  %s (on >= %.1f V)  volt check %d  engine confirm %d  valve %d  demo %d\n", supply.volts(),
+    Serial.printf("# AUX3 %.2f V  %s (on >= %.1f V)  volt check %d  engine confirm %d  valve %d  demo %d\n", supply.volts(),
                   !supply.fitted() ? "no module" : supply.engineOn() ? "engine on" : "engine off", settings.engV, settings.vcheck, settings.econfirm, g_valve, g_demo);
     Serial.printf("# tyre %s  rate %.4f  kTop %.4f  offset %.3f  c %.2f  offcap %.2f%s  tauD %.1f  learned %d/%d  cal a %.4f b %.3f\n",
                   TYRES[settings.tyre].name, settings.rate, settings.kTop, settings.offset, settings.c, settings.offCap(), settings.omAuto ? " AUTO" : "", settings.tauD,
@@ -551,7 +551,7 @@ void setup() {
   supply.setEngineOnV(settings.engV);
   splash();          // outputs are already off; sensor and pump wait
 
-  // supply dip (engine crank, loose -X7 contact): the restart cut the outputs; logged so it is not mistaken for AUX1 off
+  // supply dip (engine crank, loose -X7 contact): the restart cut the outputs; logged so it is not mistaken for AUX3 off
   if (rr == ESP_RST_BROWNOUT) wlog::ev("BROWNOUT_RESET", "");
   // the last start was a watchdog reset or a crash: outputs were cut by the restart, say so
   if (rr == ESP_RST_TASK_WDT || rr == ESP_RST_INT_WDT || rr == ESP_RST_WDT || rr == ESP_RST_PANIC) {
@@ -615,7 +615,7 @@ void menuSelect(int e) {
             for (auto& row : settings.ptab) for (float& v : row) if (v < TARGET_MIN) v = TARGET_MIN;   // the preset table too (0.8.0)
             settings.save(); wlog::ev("VALVE", wlog::kv("on", String(g_valve ? 1 : 0))); break;
           case M_VCHECK:  settings.vcheck = !settings.vcheck; settings.save(); break;
-          case M_VTRIM:   // set the shown AUX1 volts to the multimeter reading (needs the module and a voltage)
+          case M_VTRIM:   // set the shown AUX3 volts to the multimeter reading (needs the module and a voltage)
             if (supply.rawVolts() < VBAT_MIN_V) beep(3);
             else { trimEdit = settings.vtrim; editItem = M_VTRIM; screen = Screen::EDIT; }
             break;
@@ -665,8 +665,8 @@ void loop() {
   sound::update();
   markAppValid();
   M5.update();
-  // ADC2 (G13 sensor, G15 AUX1) can not be read while Wi-Fi is on: keep the last values instead of reading junk
-  // (the slow AUX1 filter would otherwise drift to 0 and show NO VOLTAGE for a while after UPDATE)
+  // ADC2 (G13 sensor, G15 AUX3) can not be read while Wi-Fi is on: keep the last values instead of reading junk
+  // (the slow AUX3 filter would otherwise drift to 0 and show NO VOLTAGE for a while after UPDATE)
   if (!ota.running()) { sensor.update(); supply.update(); }
   // idle for the stuck-output checks: nothing of ours drives K1 / K4. Calibration pumps K1 directly (calibration.h),
   // so it must count as busy, or PUMP CHECK sees its rise as "no signal, pressure rising" and stops it.
@@ -869,7 +869,7 @@ void loop() {
         const float raw = supply.rawVolts();
         if (steps && raw > 1) trimEdit = constrain((raw * trimEdit + steps * 0.05f) / raw, VTRIM_MIN, VTRIM_MAX);
         if (b == input::Btn::SHORT) {
-          wlog::ev("AUX1_TRIM", wlog::mv("trim", settings.vtrim, trimEdit, 4) + wlog::kv("aux1", raw * trimEdit, 2));
+          wlog::ev("AUX3_TRIM", wlog::mv("trim", settings.vtrim, trimEdit, 4) + wlog::kv("aux1", raw * trimEdit, 2));
           settings.vtrim = trimEdit; settings.save(); supply.setTrim(trimEdit); beep(); screen = Screen::MENU;
         }
         if (b == input::Btn::LONG) screen = Screen::MENU;

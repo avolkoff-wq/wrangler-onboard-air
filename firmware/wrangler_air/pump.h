@@ -34,7 +34,7 @@
 #include "log.h"
 
 enum class PState { IDLE, SETTLE, MEASURE, CAL_PULSE, MAIN, TOPUP, VENT, DONE, ERROR, PROBE };   // 0.8.3 PROBE last: the phone app uses the numbers
-enum class PErr   { NONE, SENSOR, OVER, LEAK, TIMEOUT, LOW_P, LOW_V, VALVE, PUMP_ON, NO_HOSE, HOSE_OFF, WHEEL_OFF, VENT_FAST };   // 0.8.3: the last four (HOSE CHECK / RUN CHECK)   // PUMP_ON: pressure rises with both outputs off   // VALVE: pressure falls while the valve should be shut   // LOW_P: LEARN DEFLATE below LEARN_DEF_MIN_BAR; LOW_V: AUX1 sagged
+enum class PErr   { NONE, SENSOR, OVER, LEAK, TIMEOUT, LOW_P, LOW_V, VALVE, PUMP_ON, NO_HOSE, HOSE_OFF, WHEEL_OFF, VENT_FAST };   // 0.8.3: the last four (HOSE CHECK / RUN CHECK)   // PUMP_ON: pressure rises with both outputs off   // VALVE: pressure falls while the valve should be shut   // LOW_P: LEARN DEFLATE below LEARN_DEF_MIN_BAR; LOW_V: AUX3 sagged
 enum class Phase  { START, AFTER_CAL, AFTER_MAIN, AFTER_TOPUP, AFTER_VENT };
 enum class Mode   { NONE, INF, DEF };
 // one name table for every PErr (log END, run trace header); index = (int)PErr
@@ -94,7 +94,7 @@ class Pump {
   void valveStuck(float p) { pulseT_ = 0; p0_ = pStatic_ = p; mode_ = Mode::NONE; runStart_ = millis(); fail(PErr::VALVE); }
   // main loop, idle: the line keeps rising with both outputs off -> compressor running on its own (relay contacts welded)
   void pumpStuck(float p) { pulseT_ = 0; p0_ = pStatic_ = p; mode_ = Mode::NONE; runStart_ = millis(); fail(PErr::PUMP_ON); }
-  // main loop: AUX1 below LOW_V for LOW_V_MS with the compressor on. A run fails with ERR LOW VOLTAGE,
+  // main loop: AUX3 below LOW_V for LOW_V_MS with the compressor on. A run fails with ERR LOW VOLTAGE,
   // an IO TEST / USB "k1 on" output is switched off (same battery guard, no error screen outside a run)
   void lowVoltage() {
     if (busy() && on_) fail(PErr::LOW_V);
@@ -217,7 +217,7 @@ class Pump {
             const float sr = full ? rateNow() : 0;
             slope_ = full ? fabsf(sr) : 99;
             hits_ = slope_ < SETTLE_SLOPE ? hits_ + 1 : 0;
-            // PUMP CHECK in a run: both outputs off, yet the line keeps rising -> the compressor runs without us (AUX2)
+            // PUMP CHECK in a run: both outputs off, yet the line keeps rising -> the compressor runs without us (AUX4)
             auxHits_ = (st_->pchk && full && el >= AUX_AFTER_MS && sr > AUX_RISE) ? auxHits_ + 1 : 0;
             if (auxHits_ >= AUX_HITS) { wlog::ev("AUX_RISE", wlog::kv("rate", sr, 4)); return fail(PErr::PUMP_ON); }
           }
