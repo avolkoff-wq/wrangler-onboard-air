@@ -43,7 +43,8 @@ inline const IconEnt* findIcon(uint16_t key) {
 }
 
 inline M5Canvas suvSpr(&canvas);
-inline void drawSuv(float x, float y, float s, float ang, uint16_t col) {
+// dst: the sprite it goes on (1.2.0: the round screen of the knob board draws on its own 360 x 360 sprite)
+inline void drawSuvOn(M5Canvas& dst, float x, float y, float s, float ang, uint16_t col) {
   if (!suvSpr.getBuffer()) {
     suvSpr.setColorDepth(1);
     suvSpr.createSprite(SUV_BMP_W, SUV_BMP_H);
@@ -53,8 +54,9 @@ inline void drawSuv(float x, float y, float s, float ang, uint16_t col) {
   }
   suvSpr.setPaletteColor(0, TFT_BLACK); suvSpr.setPaletteColor(1, col);
   const float z = 40.0f * s / SUV_BMP_W;                                  // ui_draw.h SUV_LEN
-  suvSpr.pushRotateZoomWithAA(&canvas, x, y, ang, z, z, 0);
+  suvSpr.pushRotateZoomWithAA(&dst, x, y, ang, z, z, 0);
 }
+inline void drawSuv(float x, float y, float s, float ang, uint16_t col) { drawSuvOn(canvas, x, y, s, ang, col); }
 // PURGE picture: the main unit does not record it for the link (a moving icon would be a new blob every pass), the phone
 // has its own. This is the main unit's drawPurgeIcon (ui_draw.h), so the remote shows the same tyre.
 inline void drawPurgeIcon(float ox, float oy, float w, bool open, uint16_t bg) {
@@ -144,7 +146,10 @@ inline void lines(std::initializer_list<Ln> ls, int top, int bottom) {
 }
 // the hold bar of the main unit (ui_screens.h drawHoldBar): a black strip at the bottom, the text, a 3 px bar that fills.
 // narrow = the text for the 135 px wide portrait screen
+// 1.2.0: the round screen draws the hold as an arc along its edge: the last bar of this pass, for it
+inline float holdFrac = -1; inline uint16_t holdCol = 0; inline const char* holdText = "";
 inline void holdBar(const char* wide, const char* narrow, float f, uint16_t barCol) {
+  holdFrac = constrain(f, 0.0f, 1.0f); holdCol = barCol; holdText = narrow;
   const int top = H() - 20;
   canvas.fillRect(0, top, W(), 20, TFT_BLACK);
   canvas.setFont(&fonts::Font2);

@@ -262,11 +262,16 @@ class UpdatesActivity : Activity() {
     private fun updateRemote(code: String) {
         if (code.length != 8) { say("The code has 8 digits"); return }
         work {
-            val mainBin = file("wrangler_air.bin"); val remBin = file("wrangler_remote.bin")
+            val mainBin = file("wrangler_air.bin")
             val a = assets["wrangler_air.bin"]!!
             onWifi("WranglerRemote", code) { n ->
+                // 1.2.0: which remote this is: the DinMeter remote takes wrangler_remote.bin, remote 2 wrangler_knob.bin
+                val hello = (n.openConnection(URL("http://192.168.4.1/")) as HttpURLConnection).run { connectTimeout = 8000; readTimeout = 8000; inputStream.use { String(it.readBytes()) } }
+                val remName = Regex("file=(\\S+?\\.bin)").find(hello)?.groupValues?.get(1) ?: "wrangler_remote.bin"
+                say("Remote: $hello")
+                val remBin = file(remName)
                 say("Remote, the main unit's file: " + post(n, "http://192.168.4.1/main?ver=$latest&len=${a.len}&sha=${a.sha}", "wrangler_air.bin", mainBin))
-                say("Remote, its own file: " + post(n, "http://192.168.4.1/remote?len=${remBin.size}", "wrangler_remote.bin", remBin))
+                say("Remote, its own file: " + post(n, "http://192.168.4.1/remote?len=${remBin.size}", remName, remBin))
             }
             say("The remote restarts with $latest and carries the main unit's $latest to the car (CONNECT > UPDATE FROM REMOTE)")
         }

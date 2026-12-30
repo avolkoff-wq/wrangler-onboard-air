@@ -655,6 +655,7 @@ void menuSelect(int e) {
 }
 
 void loop() {
+  ble::runOn = pump.state() != PState::IDLE || pump.pulsing() || cal.active();   // 1.2.0: any controller may stop it
   {   // longest pass since the last RUN start (logged in END): the filters run on time, this shows how slow it got
     static uint32_t lastPass = 0; const uint32_t t = millis();
     if (lastPass && t - lastPass > g_loopMaxMs) g_loopMaxMs = t - lastPass;

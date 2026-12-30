@@ -56,7 +56,7 @@ void strokes(G& g, const It* it, int n, float ox, float oy, float s, Suv suv) {
 template <class G, class IconFn>
 uint16_t render(G& g, const Frame& f, const Tweener& tw, uint32_t now, IconFn icon) {
   uint16_t missing = 0;
-  g.fillSprite(f.bg);
+  if (f.bg != BG_KEEP) g.fillSprite(f.bg);   // 1.2.0: BG_KEEP = the caller drew a background (remote 2's sand)
   const int W = g.width(), H = g.height();
   for (int i = 0; i < f.n; i++) {
     const Item& it = f.it[i];

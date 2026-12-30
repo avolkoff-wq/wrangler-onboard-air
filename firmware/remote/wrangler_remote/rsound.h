@@ -13,7 +13,7 @@ inline void sndUpdate() {
   if (sqI >= sqN) return;
   const uint32_t now = millis();
   if (sqNext && (int32_t)(now - sqNext) < 0) return;
-  if (sndOn) M5.Speaker.tone(sq[sqI].f, sq[sqI].ms);
+  if (sndOn) board::tone(sq[sqI].f, sq[sqI].ms);   // 1.2.0: the buzzer, or the vibration of remote 2
   sqNext = now + sq[sqI].ms + sq[sqI].gap; if (!sqNext) sqNext = 1;
   sqI++;
 }

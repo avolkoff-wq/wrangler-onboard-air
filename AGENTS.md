@@ -32,6 +32,7 @@ in the READMEs keep working:
 | `WranglerAir.apk` | Android app, signed with the Mac debug key (build only on the Mac) |
 | `wrangler_remote_full.bin` | the remote, bootloader + its own partitions (`partitions_remote.csv`) + app, flash at 0x0 |
 | `wrangler_remote.bin` | the remote, app only, flash at 0x10000 or its own update |
+| `wrangler_knob_full.bin` / `wrangler_knob.bin` | remote 2 (Waveshare ESP32-S3-Knob-Touch-LCD-1.8, `pio run -e knob`): full at 0x0 / app only |
 | `manifest.txt` | `python3 tools/make_manifest.py` after building all three: version, size and SHA-256 of each file; the remote and the app update from it |
 
 New version (commit and push the source first, then):
@@ -40,7 +41,8 @@ New version (commit and push the source first, then):
 gh release create v1.0.0 --target main --title "Wrangler Air 1.0.0" \
   --notes "what changed" \
   firmware/bin/wrangler_air_full.bin firmware/bin/wrangler_air.bin firmware/bin/wrangler_remote_full.bin \
-  firmware/bin/wrangler_remote.bin android/bin/WranglerAir.apk firmware/bin/manifest.txt
+  firmware/bin/wrangler_remote.bin firmware/bin/wrangler_knob_full.bin firmware/bin/wrangler_knob.bin \
+  android/bin/WranglerAir.apk firmware/bin/manifest.txt
 ```
 
 A change in only one of the three still gets a new number for all three and a new release with all four assets

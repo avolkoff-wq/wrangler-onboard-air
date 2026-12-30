@@ -29,6 +29,8 @@ struct Frame { uint8_t w = 0, h = 0, anim = 0; uint16_t bg = 0; int n = 0; Item 
 
 enum Anim : uint8_t { A_NONE = 0, A_SPRING, A_LIST, A_PRESS, A_OPEN };
 constexpr uint8_t CHILD = 0x80;
+// a frame background that render() leaves alone: the caller has drawn its own (1.2.0, remote 2); one step above black
+constexpr uint16_t BG_KEEP = 0x0001;
 // ICON aux values beyond the icon ids: the PURGE tyre, drawn live by each side (col bit 0 = valve open)
 constexpr uint8_t ICON_PURGE = 0xFE;
 

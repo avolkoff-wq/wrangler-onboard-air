@@ -6,6 +6,7 @@ https://github.com/<repo>/releases/latest/download/manifest.txt, decide what is 
   version=1.1.0
   wrangler_air.bin <bytes> <sha256>
   wrangler_remote.bin <bytes> <sha256>
+  wrangler_knob.bin <bytes> <sha256>
   WranglerAir.apk <bytes> <sha256>
 
 Run after building all three (the version is the one number of docs/links.md, taken from config.h), then upload
@@ -15,7 +16,8 @@ import hashlib, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ver = re.search(r'#define FW_VERSION "([^"]+)"', (ROOT / "firmware/wrangler_air/config.h").read_text()).group(1)
-files = [ROOT / "firmware/bin/wrangler_air.bin", ROOT / "firmware/bin/wrangler_remote.bin", ROOT / "android/bin/WranglerAir.apk"]
+files = [ROOT / "firmware/bin/wrangler_air.bin", ROOT / "firmware/bin/wrangler_remote.bin", ROOT / "firmware/bin/wrangler_knob.bin",
+         ROOT / "android/bin/WranglerAir.apk"]   # wrangler_knob.bin: remote 2 (1.2.0)
 lines = [f"version={ver}"]
 for f in files:
     if not f.exists(): sys.exit(f"missing {f.relative_to(ROOT)}: build all three first")

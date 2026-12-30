@@ -31,6 +31,14 @@
 
 namespace rota {
 
+// 1.2.0: each remote takes its own file of the release: the DinMeter remote wrangler_remote.bin, remote 2 (the round
+// knob board) wrangler_knob.bin
+#if defined(BOARD_KNOB18)
+constexpr const char* SELF_FILE = "wrangler_knob.bin"; constexpr const char* BOARD_NAME = "knob18";
+#else
+constexpr const char* SELF_FILE = "wrangler_remote.bin"; constexpr const char* BOARD_NAME = "dinmeter";
+#endif
+
 // ---------- versions: "1.2.3", compared part by part ----------
 inline long vnum(const String& v) { int a = 0, b = 0, c = 0; sscanf(v.c_str(), "%d.%d.%d", &a, &b, &c); return a * 1000000L + b * 1000L + c; }
 inline bool newer(const String& a, const String& b) { return a.length() && vnum(a) > vnum(b); }
@@ -120,7 +128,7 @@ inline bool parseManifest(const String& m, String& ver, Asset& mainA, Asset& rem
     const int a = l.indexOf(' '), b = l.indexOf(' ', a + 1);
     if (a < 0 || b < 0) continue;
     Asset x; x.name = l.substring(0, a); x.len = l.substring(a + 1, b).toInt(); x.sha = l.substring(b + 1); x.sha.toLowerCase();
-    if (x.name == "wrangler_air.bin") mainA = x; else if (x.name == "wrangler_remote.bin") remA = x;
+    if (x.name == "wrangler_air.bin") mainA = x; else if (x.name == SELF_FILE) remA = x;
   }
   return ver.length() && mainA.len && remA.len && mainA.sha.length() == 64 && remA.sha.length() == 64;
 }
@@ -220,7 +228,7 @@ inline bool phoneUpload() {
   bool selfDone = false, mainDone = false, busy = false; uint32_t got = 0, total = 0;
   const esp_partition_t* p = part();
   mbedtls_sha256_context ctx; String wantVer, wantSha; uint32_t wantLen = 0; bool mainOk = false;
-  srv.on("/", HTTP_GET, [&]() { srv.send(200, "text/plain", "Wrangler Air remote " RFW_VERSION ", main file " + (imgVer.length() ? imgVer : String("none"))); });
+  srv.on("/", HTTP_GET, [&]() { srv.send(200, "text/plain", String("Wrangler Air remote " RFW_VERSION " board=") + BOARD_NAME + " file=" + SELF_FILE + ", main file " + (imgVer.length() ? imgVer : String("none"))); });
   srv.on("/main", HTTP_POST, [&]() {
     srv.send(mainOk ? 200 : 400, "text/plain", mainOk ? "OK main " + imgVer : "main FAILED " + lastMsg); busy = false;
   }, [&]() {

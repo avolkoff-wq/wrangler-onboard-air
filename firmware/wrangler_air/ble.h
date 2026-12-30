@@ -63,6 +63,21 @@ inline uint8_t roffSeq = 0;
 // offer: a one-time Wi-Fi password in OTAKEY (bonded, encrypted links only), STATE 58 bit 64. The remote compares the
 // version and answers INPUT 13 (nothing newer) or 14 (go); on 14 the main unit drops Bluetooth and opens its access point
 // with that password for one upload (ota.h). Wi-Fi and Bluetooth are never on together here.
+// 1.2.0, owner: several controllers at once (phones, the remote, remote 2): this unit stays the only state, every one
+// mirrors its screen. The knob belongs to the controller that turned / pressed last: another one's inputs within OWN_MS
+// are dropped (two people must not fight over one menu). Always let through: a press during a run (any controller stops
+// a run) and a PURGE release. The update offer and its one-time key go to the controller that asked for it.
+constexpr uint32_t OWN_MS = 1500;
+inline volatile uint16_t ownerConn = 0xFFFF; inline volatile uint32_t ownerAt = 0;
+inline volatile bool runOn = false;            // loop(): a run, a calibration or an output pulse is on
+inline bool mayInput(uint16_t h, uint8_t code) {
+  const uint32_t now = millis();
+  if (code == 8) return true;                                                     // PURGE released
+  const bool take = ownerConn == 0xFFFF || ownerConn == h || now - ownerAt > OWN_MS || (runOn && code >= 3 && code <= 5);
+  if (take) { ownerConn = h; ownerAt = now; }
+  return take;
+}
+inline volatile uint16_t offerConn = 0xFFFF;   // who gets the key: the controller that asked, else the first that reads
 inline NimBLECharacteristic* otaKeyCh = nullptr;
 inline bool offerOpen = false; inline volatile int8_t offerReply = -1;   // -1 none yet, 0 nothing newer, 1 go
 inline volatile bool offerAsked = false;   // INPUT 15: the phone wants the offer (loop() opens it when idle)
@@ -75,9 +90,11 @@ inline void otaKeySet() {
 inline void offerStart() {
   static const char A[] = "abcdefghijkmnpqrstuvwxyz23456789";
   for (int i = 0; i < 12; i++) offerPass[i] = A[esp_random() % (sizeof A - 1)];
-  offerPass[12] = 0; offerOpen = true; offerReply = -1; otaKeySet();
+  offerPass[12] = 0; offerOpen = true; offerReply = -1;
+  offerConn = (ownerConn != 0xFFFF && millis() - ownerAt < 3000) ? ownerConn : 0xFFFF;   // opened from a remote / phone just now
+  otaKeySet();
 }
-inline void offerStop() { offerOpen = false; otaKeySet(); }
+inline void offerStop() { offerOpen = false; offerConn = 0xFFFF; otaKeySet(); }
 constexpr uint32_t RSND_FRESH_MS = 12000;
 inline int remoteSound() { return remoteSnd >= 0 && millis() - remoteSndAt < RSND_FRESH_MS ? remoteSnd : -1; }   // -1 no remote
 inline void remoteSoundSet(bool v) { rsndWant = v; rsndSeq = (rsndSeq + 1) & 0x7F; remoteSnd = v; remoteSndAt = millis(); }
@@ -114,7 +131,10 @@ inline size_t pack(const UiSnapshot& u, uint8_t* b) {
 
 class ServerCb : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer*, NimBLEConnInfo&) override { evConn = true; screenNow = true; iconReset = true; }
-  void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int reason) override { input::phoneHold(false); discReason = reason; evDisc = true; }
+  void onDisconnect(NimBLEServer*, NimBLEConnInfo& ci, int reason) override {
+    input::phoneHold(false); discReason = reason; evDisc = true;
+    if (ci.getConnHandle() == ownerConn) ownerConn = 0xFFFF;   // the knob is free again
+  }
   uint32_t onPassKeyDisplay() override { return pairing() ? pin : (esp_random() % 1000000); }   // no window: nobody knows it
   void onAuthenticationComplete(NimBLEConnInfo& ci) override {
     authInfo = (ci.isEncrypted() ? 1 : 0) | (ci.isAuthenticated() ? 2 : 0) | (ci.isBonded() ? 4 : 0) | (ci.getSecKeySize() << 4);
@@ -127,8 +147,11 @@ class InputCb : public NimBLECharacteristicCallbacks {
     if (!ci.isEncrypted() || !ci.isAuthenticated()) return;          // the stack already refuses, this is the belt
     const std::string v = c->getValue();
     if (v.size() != 1) return;
+    const uint8_t code = (uint8_t)v[0]; const uint16_t h = ci.getConnHandle();
+    if (((code >= 1 && code <= 8) || code == 15) && !mayInput(h, code)) return;   // another controller has the knob (1.2.0)
+    if ((code == 13 || code == 14) && offerConn != 0xFFFF && h != offerConn) return;   // only the one that has the key answers
     bool ok = false;
-    switch ((uint8_t)v[0]) {
+    switch (code) {
       case 1: ok = input::send(-1, input::Btn::NONE, input::Src::PHONE); break;
       case 2: ok = input::send(1, input::Btn::NONE, input::Src::PHONE); break;
       case 3: ok = input::send(0, input::Btn::SHORT, input::Src::PHONE); break;
@@ -139,13 +162,23 @@ class InputCb : public NimBLECharacteristicCallbacks {
       case 8: input::phoneHold(false); ok = true; break;
       case 9: iconReset = true; ok = true; break;                                  // the phone lost an icon: send again
       case 13: case 14: offerReply = (uint8_t)v[0] - 13; ok = true; break;          // 1.1.0: UPDATE FROM REMOTE answer
-      case 15: offerAsked = true; ok = true; break;                                // 1.1.0: the phone asks for the offer
+      case 15: offerAsked = true; offerConn = h; ok = true; break;                                // 1.1.0: the phone asks for the offer
       case 10: case 11: remoteSnd = (uint8_t)v[0] - 10; remoteSndAt = millis(); ok = true; break;   // the remote's sound
     }
     if (ok) inputs = inputs + 1;
   }
 };
-inline ServerCb serverCb; inline InputCb inputCb;
+// OTAKEY: the full key only for the controller the offer belongs to (the first one that reads, when nobody asked)
+class KeyCb : public NimBLECharacteristicCallbacks {
+  void onRead(NimBLECharacteristic* c, NimBLEConnInfo& ci) override {
+    const uint16_t h = ci.getConnHandle();
+    if (offerOpen && offerConn == 0xFFFF) offerConn = h;
+    const bool mine = offerOpen && h == offerConn;
+    const String v = String("WA1\n") + (mine ? OTA_SSID : "") + "\n" + (mine ? offerPass : "") + "\n" + FW_VERSION;
+    c->setValue((const uint8_t*)v.c_str(), v.length());
+  }
+};
+inline ServerCb serverCb; inline InputCb inputCb; inline KeyCb keyCb;
 
 inline void begin() {
   if (on) return;
@@ -161,6 +194,7 @@ inline void begin() {
   in->setCallbacks(&inputCb);
   screenCh = svc->createCharacteristic(SCREEN_UUID, NIMBLE_PROPERTY::NOTIFY);
   otaKeyCh = svc->createCharacteristic(OTAKEY_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::READ_AUTHEN);
+  otaKeyCh->setCallbacks(&keyCb);
   otaKeySet();
   svc->start();
   NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
@@ -177,7 +211,7 @@ inline void end() {
 }
 // menu PAIR / BIND REMOTE: false = three devices are bonded already (FORGET ALL first)
 inline bool pairStart(bool remote = false) {
-  if (!on || NimBLEDevice::getNumBonds() >= 3) return false;
+  if (!on || NimBLEDevice::getNumBonds() >= CONFIG_BT_NIMBLE_MAX_BONDS) return false;   // 1.2.0: 8 (platformio.ini)
   pairRemote = remote;
   pin = remote ? REMOTE_BIND_KEY : 100000 + esp_random() % 900000; pairUntil = millis() + PAIR_MS; if (!pairUntil) pairUntil = 1;
   wlog::ev("BT_PAIR", String("window=60;") + wlog::kv("remote", String(remote ? 1 : 0)));
@@ -257,7 +291,7 @@ inline void update(const UiSnapshot& u) {
   sendScreen();
   if (evConn)   {
     evConn = false;   wlog::ev("BT_CONNECT", wlog::kv("n", String(connected())));
-    if (connected() < 3) NimBLEDevice::startAdvertising();   // 0.8.8: a connect stops the advertising; start it again for the next device (phone + remote)
+    if (connected() < CONFIG_BT_NIMBLE_MAX_CONNECTIONS) NimBLEDevice::startAdvertising();   // 1.2.0: 4 at once   // 0.8.8: a connect stops the advertising; start it again for the next device (phone + remote)
   }
   if (evDisc)   { evDisc = false;   wlog::ev("BT_DISCONNECT", wlog::kv("n", String(connected())) + wlog::kv("reason", String((int)discReason, HEX))); }
   if (evPaired) { evPaired = false; wlog::ev("BT_PAIRED", wlog::kv("bonds", String(NimBLEDevice::getNumBonds())) + wlog::kv("auth", String((int)authInfo, HEX))); }

@@ -9,19 +9,20 @@
 #include "rconfig.h"
 #include "proto.h"
 #include "link.h"
+#include "board.h"
 #include "render.h"
 #include "rsound.h"
 #include "lmenu.h"
 #include "rota.h"
 
-M5Canvas canvas(&M5.Display);
+M5Canvas canvas(&RDISPLAY);   // the main unit's screen size (240 x 135 / 135 x 240); remote 2 shows it in the round
 using render::W; using render::H;
 
 // ---------- knob (as the main unit's input.h) ----------
 volatile int32_t encCount = 0; volatile uint8_t encPrev = 0;
 void IRAM_ATTR encIsr() {
   static const int8_t table[16] = {0,-1,1,0, 1,0,0,-1, -1,0,0,1, 0,1,-1,0};
-  const uint8_t s = (digitalRead(PIN_ENC_A) << 1) | digitalRead(PIN_ENC_B);
+  const uint8_t s = (digitalRead(board::ENC_A) << 1) | digitalRead(board::ENC_B);
   encCount += table[(encPrev << 2) | s];
   encPrev = s;
 }
@@ -32,7 +33,7 @@ int takeSteps() {
   last += d * 4;
   return (int)d;
 }
-inline bool btnPressed() { return digitalRead(PIN_BTN) == LOW; }
+inline bool btnPressed() { return board::pressed(); }
 
 // ---------- settings ----------
 bool flip = false;   // the screen turned 180 degrees (knob on the other side)
@@ -42,6 +43,11 @@ void saveSettings() { Preferences p; p.begin("remote", false); p.putBool("flip",
 
 bool wide = true;    // follows the main unit's frame: WIDE 240 x 135 or PORTRAIT 135 x 240
 void applyRotation() {
+#if defined(BOARD_KNOB18)
+  // the round panel does not turn: the canvas takes the main unit's shape, present() turns and zooms it (FLIP: 180)
+  canvas.deleteSprite(); canvas.createSprite(wide ? 240 : 135, wide ? 135 : 240);
+  return;
+#endif
   // owner 30.12: wide with the knob on the LEFT, portrait with the knob at the bottom (as the main unit's rot 3 / 2); FLIP turns either way
   // as the main unit's panelRot: 0 knob up, 1 right, 2 down, 3 left on a panel whose rotation 0 is wide (the DinMeter)
   static int wide0 = -1;
@@ -52,7 +58,45 @@ void applyRotation() {
   canvas.deleteSprite();
   canvas.createSprite(M5.Display.width(), M5.Display.height());
 }
-void push() { canvas.pushSprite(0, 0); }
+#if defined(BOARD_KNOB18)
+#include "roundview.h"
+// remote 2: the round 360 x 360 screen. A carousel is laid out round (roundview.h); any other screen is the canvas,
+// zoomed 1.3 x in the middle (240 x 135 at 1.3 fits inside the circle)
+M5Canvas screen(&RDISPLAY);
+bool roundOn = false;
+void present() {
+  if (!screen.getBuffer()) { screen.setPsram(true); screen.setColorDepth(16); screen.createSprite(roundv::S, roundv::S); }
+  const uint32_t now = millis();
+  if (roundOn) {
+    roundv::draw(screen, now, [&](const fx::Item& it, float x, float y, float w, float h) {
+      (void)h;
+      if (it.aux == fx::ICON_PURGE) {   // the tyre is drawn into the canvas (free in this mode) and zoomed onto the screen
+        canvas.fillSprite(TFT_BLACK); render::drawPurgeIcon(0, 0, 104, it.col & 1, TFT_BLACK);
+        const float z = w / 104.0f, cx = canvas.width() / 2.0f, cy = canvas.height() / 2.0f;
+        canvas.pushRotateZoomWithAA(&screen, x + (cx) * z, y + (cy) * z, 0, z, z, TFT_BLACK);
+        return true;
+      }
+      const render::IconEnt* e = render::findIcon(it.col);
+      if (!e) return false;
+      auto suv = [](float sx, float sy, float s, float ang, uint16_t col) { render::drawSuvOn(screen, sx, sy, s, ang, col); };
+      fx::strokes(screen, render::iconPool + e->off, e->n, x, y, e->refW ? w / e->refW : 1.0f, suv);
+      return true;
+    });
+  } else {
+    screen.fillSprite(TFT_BLACK);
+    canvas.pushRotateZoomWithAA(&screen, roundv::CX, roundv::CY, flip ? 180 : 0, 1.3f, 1.3f);
+  }
+  if (render::holdFrac >= 0) {   // the hold: an arc along the edge from the top, clockwise, and its words at the bottom
+    screen.fillArc(roundv::CX, roundv::CY, 179, 172, -90, -90 + 360 * render::holdFrac, render::holdCol);
+    render::Font f = &fonts::Font2; screen.setFont(f); screen.setTextColor(TFT_WHITE); screen.setTextDatum(middle_center);
+    screen.drawString(render::holdText, roundv::CX, roundv::S - 34);
+  }
+  screen.pushSprite(0, 0);
+}
+void push() { present(); render::holdFrac = -1; roundOn = false; }   // round only for the frame draw() just built
+#else
+void push() { canvas.pushSprite(0, 0); render::holdFrac = -1; }
+#endif
 
 void printId(const char* tail) {
   uint8_t m[6]; esp_read_mac(m, ESP_MAC_BT);
@@ -64,6 +108,11 @@ void printId(const char* tail) {
 // ON_HOLD_MS starts it again; the same wait catches a finger still on the knob, so the remote does not switch itself on again.
 void powerOff(const char* why) {
   Serial.printf("# OFF %s\n", why);
+#if defined(BOARD_KNOB18)
+  lmenu::offScreen(); push(); if (sndOn) board::tone(2200, 160);
+  rlink::end(); delay(400);
+  board::powerCut();                                                // dark, asleep until the screen is touched
+#endif
   lmenu::offScreen();
   push();
   if (sndOn) M5.Speaker.tone(2200, 160);
@@ -87,6 +136,9 @@ void powerOff(const char* why) {
 // The switch-on hold. HOLD is already high (setup), so the remote stays up whatever the WAKE circuit does; a knob let go
 // before ON_HOLD_MS switches it off again.
 void powerOnGate() {
+#if defined(BOARD_KNOB18)
+  return;                                                           // remote 2 has a power switch: no gate
+#endif
   const esp_reset_reason_t rr = esp_reset_reason();
   if (rr != ESP_RST_POWERON) return;                                // a restart (flashing, the off-loop above): just run
   if (!btnPressed()) {
@@ -208,6 +260,9 @@ void drawWait() {
     const String wifiVal = rota::homeSsid.length() ? rota::homeSsid : String("NOT SET");
     const String updVal = rota::lastMsg.length() ? rota::lastMsg : rota::haveImage() ? "MAIN " + rota::imgVer : String("NOTHING YET");
     lmenu::draw(wide, lmPos, flip, sndOn, OFF_MINUTES[offIdx], wifiVal, updVal, rlink::bound, forgetArm && millis() - forgetArm < 3000, h > 30 && h < proto::LONG_MS, millis());
+#if defined(BOARD_KNOB18)
+    roundv::build(lmenu::F); roundOn = true;                         // remote 2: the service menu round too
+#endif
     return;
   }
   // 0.2.1, owner "more beauty": the waiting screen as cards, the remote's waves running while it searches
@@ -223,6 +278,9 @@ void draw() {
   const uint32_t now = millis();
   if (rlink::linked() && haveFrame) {
     missingIcon = render::drawFrame(frame, mst.purgeSel && mst.screen == 0, mst.purgeOpen, now);
+#if defined(BOARD_KNOB18)
+    if (roundv::isCarousel(frame)) { roundv::build(frame); roundOn = true; }   // remote 2: a carousel goes round
+#endif
     if (now - frameAt > STALE_MS) render::textAt("NO DATA", W() / 2, 2, &fonts::Font2, TFT_RED, top_center);
     const uint32_t left = offLeftMs();
     if (left && left <= OFF_WARN_MS) {
@@ -278,27 +336,24 @@ void usbCommands() {
 }
 
 void setup() {
-  pinMode(PIN_HOLD, OUTPUT); digitalWrite(PIN_HOLD, HIGH);          // first of all: stay on
-  pinMode(PIN_ENC_A, INPUT_PULLUP); pinMode(PIN_ENC_B, INPUT_PULLUP); pinMode(PIN_BTN, INPUT_PULLUP);
-  auto cfg = M5.config();
-  M5.begin(cfg);
+  board::begin();                                                   // DinMeter: power hold first; remote 2: panel, touch, vibration
   Serial.begin(115200);
-  M5.Speaker.setVolume(255);
-  M5.Display.setBrightness(BRIGHTNESS);
   loadSettings();
   rota::load(); rota::progress = showProgress; rota::cancel = knobCancel;
   applyRotation();
   powerOnGate();
   printId("  type id");
-  encPrev = (digitalRead(PIN_ENC_A) << 1) | digitalRead(PIN_ENC_B);
-  attachInterrupt(PIN_ENC_A, encIsr, CHANGE);
-  attachInterrupt(PIN_ENC_B, encIsr, CHANGE);
+  encPrev = (digitalRead(board::ENC_A) << 1) | digitalRead(board::ENC_B);
+  attachInterrupt(board::ENC_A, encIsr, CHANGE);
+  attachInterrupt(board::ENC_B, encIsr, CHANGE);
   rlink::begin();
   lastActive = millis();
 }
 
 void loop() {
+#if !defined(BOARD_KNOB18)
   M5.update();
+#endif
   const uint32_t now = millis();
   usbCommands();
 
@@ -337,6 +392,9 @@ void loop() {
 
   // ---------- knob ----------
   const bool pressed = btnPressed();
+#if defined(BOARD_KNOB18)
+  { static bool was = false; if (pressed && !was && sndOn) board::haptic(1); was = pressed; }   // owner: a buzz the moment the finger lands
+#endif
   if (btnBlock) { if (!pressed) btnBlock = false; }
   const bool linked = rlink::linked();
   const bool purgeMode = linked && mst.purgeSel && mst.state == proto::IDLE;
@@ -349,7 +407,11 @@ void loop() {
     // turns: one byte per detent, without a response (a burst must not wait on the link)
     for (int i = 0; i < min(abs(steps), 12); i++) rlink::send(steps < 0 ? 1 : 2, false);
     if (steps && !sndBusy()) sndTick();
+#if defined(BOARD_KNOB18)
+    if (ev == proto::Ev::SHORT) rlink::send(3, true);                // remote 2 already answered the touch-down (below)
+#else
     if (ev == proto::Ev::SHORT) { rlink::send(3, true); if (!sndBusy()) sndClick(); }
+#endif
     else if (ev == proto::Ev::MID) rlink::send(4, true);
     else if (ev == proto::Ev::LONG) rlink::send(5, true);
     // PURGE: the valve is open only while the knob is down. A dead-man signal, repeated; the main unit closes the valve
@@ -393,6 +455,9 @@ void loop() {
   // ---------- screen ----------
   const bool anim = (!btnBlock && btn.held(now) >= proto::BAR_SHOW_MS) || (linked && mst.purgeSel && mst.purgeOpen) ||
                     (linked && haveFrame && render::tw.busy(now)) ||   // 0.9.0: cards gliding
+#if defined(BOARD_KNOB18)
+                    roundv::tw.busy(now) ||                                 // 1.2.0: the round ring turning
+#endif
                     (!linked && local == Local::MENU && (lmenu::tw.busy(now) || btn.down)) ||
                     (!linked && local == Local::WAIT && (rlink::bound || waitDemo >= 2));   // 0.2.1: the waves of SEARCHING
 
