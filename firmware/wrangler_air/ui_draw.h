@@ -63,7 +63,8 @@ inline const char* hmm(uint32_t sec) {
   return b;
 }
 inline const char* rotName(uint8_t rot) {
-  switch (rot) { case 0: return "PORTRAIT"; case 2: return "PORTRAIT 180"; case 3: return "WIDE 180"; default: return "WIDE"; }
+  // 0.9.0, owner: say where the knob is (portrait with the knob at the bottom is how the hand holds it)
+  switch (rot) { case 0: return "KNOB UP"; case 2: return "KNOB DOWN"; case 3: return "KNOB LEFT"; default: return "KNOB RIGHT"; }
 }
 
 // ---------- drawing ----------

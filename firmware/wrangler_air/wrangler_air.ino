@@ -360,6 +360,7 @@ void benchCommand(String c) {
     Serial.printf("UI,%lu,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.2f,%.3f,%.2f,%d,%d,%d,%d,%d,%lu,%lu,%d,%d,%d,%d,%d\n", (unsigned long)u.seq, u.screen, u.menuPos,
                   u.preset, u.state, u.err, u.armStage, u.bar, u.est, u.target, u.staticBar, u.aux1, u.k1, u.valve, u.noAir,
                   u.inBand, u.offTarget, (unsigned long)u.runMs, (unsigned long)u.phaseMs, u.purgeSel, u.purgeOpen, u.purgeSpent, u.purgeLeft, M5.Speaker.isPlaying() ? 1 : 0);
+    Serial.printf("UI2,%d,%d,%d,%d\n", menuSel ? 1 : 0, menuGroup, car::openT ? 1 : 0, settings.rot);   // 0.9.0: carousel state for the bench
   } else if (c == "dl") {   // the screen as drawn: every text with its box, for the bench layout check (tools/bench_auto.py)
     if (!dl::force) { dl::force = true; Serial.println("# dl: recording on, ask again"); return; }
     Serial.printf("DL,%d,%d,%d,%d\n", dl::W, dl::H, dl::nReady, (int)screen);
@@ -371,6 +372,8 @@ void benchCommand(String c) {
     }
   } else if (c == "press" || c == "mid" || c == "hold" || c == "left" || c == "right") {   // the phone path, typed: same queue as the knob (mid = the 1 s press, 0.8.0)
     input::send(c == "left" ? -1 : c == "right" ? 1 : 0, c == "press" ? input::Btn::SHORT : c == "mid" ? input::Btn::MID : c == "hold" ? input::Btn::LONG : input::Btn::NONE, input::Src::USB);
+  } else if (c.startsWith("rot ")) {   // 0.9.0, bench: the screen rotation without the menu (0 knob up, 1 right, 2 down, 3 left)
+    settings.rot = c.substring(4).toInt() & 3; settings.save(); applyRotation(); Serial.printf("# rot=%d %s\n", settings.rot, rotName(settings.rot));
   } else if (c == "shot") {   // the screen as it is, for the bench: "SHOT,w,h" and w x h RGB565 pixels, high byte first
     Serial.printf("SHOT,%d,%d\n", canvas.width(), canvas.height());
     for (int y = 0; y < canvas.height(); y++) {
@@ -429,8 +432,17 @@ void countHours() {
 
 bool filtersDue() { return settings.svcHours() >= FILTER_SERVICE_H; }
 
+// 0.9.0, bench (owner's eye on the spare DinMeter): the panel's own rotations are 0 wide knob right, 1 tall knob up,
+// 2 wide knob LEFT, 3 tall knob down. settings.rot means 0 knob up, 1 right, 2 down, 3 left; a panel whose rotation 0
+// is tall (not seen yet) is taken as rot = panel rotation.
+int panelRot(uint8_t rot) {
+  static int wide0 = -1;
+  if (wide0 < 0) { M5.Display.setRotation(0); wide0 = M5.Display.width() > M5.Display.height() ? 1 : 0; }
+  static const uint8_t MAP[4] = {1, 0, 3, 2};   // up, right, down, left
+  return wide0 ? MAP[rot & 3] : (rot & 3);
+}
 void applyRotation() {
-  M5.Display.setRotation(settings.rot);
+  M5.Display.setRotation(panelRot(settings.rot));
   canvas.deleteSprite();
   canvas.createSprite(M5.Display.width(), M5.Display.height());
 }

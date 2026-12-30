@@ -21,7 +21,7 @@ struct Settings {
   float custom  = PRESETS[P_CUSTOM].bar; // bar, value of the CUSTOM preset
   float target  = PRESETS[0].bar; // bar
   bool  psi     = false;          // display units
-  uint8_t rot   = 1;              // screen rotation: 1 wide (knob right), 0 portrait, 3 / 2 the same turned 180
+  uint8_t rot   = 3;              // screen rotation: 1 wide knob right, 3 wide knob LEFT (owner 30.12: the default), 0 portrait knob up, 2 knob down
   bool  valve   = true;           // menu VALVE: deflate valve fitted (g_valve follows it)
   bool  vcheck  = true;           // menu VOLT CHECK: read AUX1 through the 0-25 V module on G15
   bool  wdog    = true;

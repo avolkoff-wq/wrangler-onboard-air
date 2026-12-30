@@ -39,8 +39,13 @@ void saveSettings() { Preferences p; p.begin("remote", false); p.putBool("flip",
 
 bool wide = true;    // follows the main unit's frame: WIDE 240 x 135 or PORTRAIT 135 x 240
 void applyRotation() {
-  // owner 30.12: the remote is held with the knob at the bottom, so its portrait is the 180 one; FLIP turns either way
-  M5.Display.setRotation(wide ? (flip ? 3 : 1) : (flip ? 0 : 2));
+  // owner 30.12: wide with the knob on the LEFT, portrait with the knob at the bottom (as the main unit's rot 3 / 2); FLIP turns either way
+  // as the main unit's panelRot: 0 knob up, 1 right, 2 down, 3 left on a panel whose rotation 0 is wide (the DinMeter)
+  static int wide0 = -1;
+  if (wide0 < 0) { M5.Display.setRotation(0); wide0 = M5.Display.width() > M5.Display.height() ? 1 : 0; }
+  static const uint8_t MAP[4] = {1, 0, 3, 2};
+  const uint8_t r = wide ? (flip ? 1 : 3) : (flip ? 0 : 2);   // wide: knob left, portrait: knob down; FLIP the other way
+  M5.Display.setRotation(wide0 ? MAP[r] : r);
   canvas.deleteSprite();
   canvas.createSprite(M5.Display.width(), M5.Display.height());
 }
@@ -185,7 +190,7 @@ void usbCommands() {
   if (!Serial.available()) return;
   String c = Serial.readStringUntil('\n'); c.trim();
   if (c == "id" || c == "help") {
-    printId("  commands: id status flip forget off");
+    printId("  commands: id status flip forget off shot");
   } else if (c == "status") {
     Serial.printf("# REMOTE link=%d why=%d bound=%d main=%s frame=%d %dx%d items=%d state=%d screen=%d purge=%d/%d sent=%lu fails=%lu off_in=%lus flip=%d\n",
                   (int)rlink::st, (int)rlink::why, rlink::bound, rlink::bound ? rlink::boundAddr.toString().c_str() : "-", haveFrame, frame.w, frame.h, frame.n,
@@ -193,6 +198,15 @@ void usbCommands() {
   } else if (c == "flip") { flip = !flip; saveSettings(); applyRotation(); dirty = true; Serial.printf("# flip=%d\n", flip); }
   else if (c == "forget") { rlink::forget(); haveFrame = false; rlink::startScan(); dirty = true; Serial.println("# forgotten"); }
   else if (c == "off") powerOff("usb");
+  else if (c == "shot") {   // the screen for the bench, as the main unit's: "SHOT,w,h" and w x h RGB565, high byte first
+    Serial.printf("SHOT,%d,%d\n", canvas.width(), canvas.height());
+    for (int y = 0; y < canvas.height(); y++) {
+      uint8_t row[480]; const int w = min((int)canvas.width(), 240);
+      for (int x = 0; x < w; x++) { const uint16_t v = canvas.readPixel(x, y); row[2 * x] = v >> 8; row[2 * x + 1] = v & 0xFF; }
+      Serial.write(row, 2 * w);
+    }
+    Serial.println();
+  }
   lastActive = millis();
 }
 

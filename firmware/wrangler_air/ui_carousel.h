@@ -81,6 +81,20 @@ inline void miniIcon(uint8_t id, const R& s) {
   if (id < 8) { const int w = lroundf(h / 0.62f); icon(id, s.x + (s.w - w) / 2, s.y + 4, w, h); }
   else icon(id, s.x + (s.w - h) / 2, s.y + 3, h, h);
 }
+// two lines split at the word that balances them (the label must not lose a word); returns the line count
+inline int split2(const String& t, int maxW, Font f, String* out) {
+  canvas.setFont(f);
+  out[0] = t; out[1] = "";
+  if (canvas.textWidth(t) <= maxW) return 1;
+  int best = -1, bestW = 1 << 30;
+  for (int i = 0; i < (int)t.length(); i++) if (t[i] == ' ') {
+    const int w = max(canvas.textWidth(t.substring(0, i)), canvas.textWidth(t.substring(i + 1)));
+    if (w < bestW) { bestW = w; best = i; }
+  }
+  if (best < 0) return 1;
+  out[0] = t.substring(0, best); out[1] = t.substring(best + 1);
+  return 2;
+}
 // the widest of the fonts that fits; selected after
 inline Font fitFont(const String& t, int maxW, std::initializer_list<Font> fs) {
   Font f = nullptr;
@@ -252,7 +266,7 @@ void drawMenuCarousel() {
   car::panelBox();
   {
     const car::R P = car::panel();
-    const String t = menuGroup < 0 ? String("MENU") : groupTitle(menuGroup);
+    const String t = menuGroup < 0 ? String("MENU") : portrait() ? String(GROUPS[menuGroup].name) : groupTitle(menuGroup);
     const String at = String(menuPos + 1) + "/" + String(n);
     if (!portrait()) {
       textAt(t, P.x + 6, P.y + 6, &fonts::Font2, C_LGREY, top_left);
@@ -273,25 +287,28 @@ void drawMenuCarousel() {
       int textW;
       if (scene) { car::icon(id, s.x + 6, s.y + 8, 96, 60); textW = s.w - 112; }
       else { car::icon(id, s.x + 10, s.y + 11, 52, 52); textW = s.w - 76; }
-      // owner 30.12: names F_MID or bigger, two lines if needed
+      // owner 30.12: names F_MID or bigger; two lines split at the balancing word, the value / ON-OFF row under them
       Font f = car::fitFont(label, textW, {F_LARGE, F_MID});
       String parts[2]; int k = 1; parts[0] = label;
-      if (canvas.textWidth(label) > textW) { f = F_MID; canvas.setFont(f); k = wrapText(label, textW, parts, 2); }
-      const int y0 = k > 1 ? s.y + 5 : s.y + 10;
-      for (int j = 0; j < k; j++) textAt(parts[j], s.x + s.w - 8, y0 + j * 23, f, lc, top_right);
-      const int vy = s.y + s.h - 8;
+      if (canvas.textWidth(label) > textW) { f = F_MID; k = car::split2(label, textW, f, parts); }
+      if (k == 2) { canvas.setFont(f); if (max(canvas.textWidth(parts[0]), canvas.textWidth(parts[1])) > textW) f = F_TEXT; }
+      const bool val = kind == 4 || kind == 5 || value.length();
+      const int y0 = k > 1 ? s.y + 4 : (val ? s.y + 9 : s.y + 22);
+      for (int j = 0; j < k; j++) textAt(parts[j], s.x + s.w - 8, y0 + j * 21, f, lc, top_right);
+      const int vb = s.y + s.h - 4;   // bottom of the value row
       if (kind == 4 || kind == 5) {
-        const bool on = kind == 4; const int pw = 48, ph = 21, px = s.x + s.w - 8 - pw;
-        dlFillRRect(px, vy - ph + 4, pw, ph, 10, on ? rgb(48, 209, 88) : rgb(72, 72, 74));
-        textAt(on ? "ON" : "OFF", px + pw / 2, vy - ph / 2 + 4, F_TEXT, TFT_WHITE, middle_center);
-      } else if (value.length()) textAt(value, s.x + s.w - 8, vy + 4, car::fitFont(value, textW, {F_MID, F_TEXT}), C_LGREY, bottom_right);
+        const bool on = kind == 4; const int pw = 46, ph = 19, px = s.x + s.w - 8 - pw;
+        dlFillRRect(px, vb - ph, pw, ph, 9, on ? rgb(48, 209, 88) : rgb(72, 72, 74));
+        textAt(on ? "ON" : "OFF", px + pw / 2, vb - ph / 2, F_TEXT, TFT_WHITE, middle_center);
+      } else if (value.length()) textAt(value, s.x + s.w - 8, vb + 1, k > 1 ? F_TEXT : car::fitFont(value, textW, {F_MID, F_TEXT}), C_LGREY, bottom_right);
     } else {
       if (scene) car::icon(id, s.x + (s.w - 96) / 2, s.y + 5, 96, 60);
       else car::icon(id, s.x + (s.w - 54) / 2, s.y + 5, 54, 54);
       const int textW = s.w - 8;
       String parts[2]; int k = 1; parts[0] = label;
       Font f = car::fitFont(label, textW, {F_MID});
-      if (canvas.textWidth(label) > textW) { canvas.setFont(f); k = wrapText(label, textW, parts, 2); }
+      if (canvas.textWidth(label) > textW) k = car::split2(label, textW, f, parts);
+      if (k == 2) { canvas.setFont(f); if (max(canvas.textWidth(parts[0]), canvas.textWidth(parts[1])) > textW) f = F_TEXT; }
       for (int j = 0; j < k; j++) textAt(parts[j], s.x + s.w / 2, s.y + 64 + j * 23, f, lc, top_center, F_TEXT, textW);
       const int vy = s.y + s.h - 6;
       if (kind == 4 || kind == 5) {
