@@ -1,0 +1,36 @@
+// Wrangler Air REMOTE: a second M5Stack DinMeter on its battery, in the hand. It shows the main unit's screen and sends
+// the knob to it over Bluetooth LE, exactly like the phone app does. No logic of its own: every run, limit and protection
+// stays in the main unit, and a lost link changes nothing in a run.
+#pragma once
+#include <Arduino.h>
+
+#define RFW_VERSION "0.1.0"
+
+// ---------- pins (M5Stack DinMeter, StampS3), as the main unit ----------
+constexpr int PIN_ENC_A = 41;
+constexpr int PIN_ENC_B = 40;
+constexpr int PIN_BTN   = 42;   // encoder push = the WAKE button, active LOW
+constexpr int PIN_HOLD  = 46;   // power hold: HIGH = stay on, LOW = the battery is cut
+
+// ---------- power ----------
+constexpr uint32_t ON_HOLD_MS     = 1000;     // after the boot the knob must stay down this long, else off again (pocket presses)
+constexpr uint32_t NO_LINK_OFF_MS = 120000;   // no main unit found for this long: off
+constexpr uint32_t IDLE_OFF_MS    = 180000;   // linked, no run and nobody touched the knob for this long: off
+constexpr uint32_t OFF_WARN_MS    = 10000;    // the last seconds before an automatic off are counted down on the screen
+constexpr uint8_t  BRIGHTNESS     = 255;      // full, as the main unit (sunlight)
+
+// ---------- link ----------
+constexpr char MAIN_NAME[]   = "WranglerAir";
+constexpr char SVC_UUID[]    = "7a1f0001-5c0e-4b6a-9d2f-57a1e5a1c0de";
+constexpr char STATE_UUID[]  = "7a1f0002-5c0e-4b6a-9d2f-57a1e5a1c0de";
+constexpr char INPUT_UUID[]  = "7a1f0003-5c0e-4b6a-9d2f-57a1e5a1c0de";
+constexpr char SCREEN_UUID[] = "7a1f0004-5c0e-4b6a-9d2f-57a1e5a1c0de";
+// The passkey both ends use while the main unit's BIND REMOTE window is open (main config.h, the same number).
+// It is in a public repository and is NOT a secret: what protects the link is that the window is open for 60 s only,
+// after a choice in the main unit's own menu. Once bonded the two keep their own keys and this number is not used again.
+constexpr uint32_t REMOTE_BIND_KEY = 482913;
+constexpr uint32_t PURGE_REPEAT_MS = 200;     // "PURGE held" is repeated this often (the main unit drops it after 800 ms)
+constexpr uint32_t PURGE_DEBOUNCE_MS = 80;    // as the main unit
+constexpr uint32_t PURGE_RATTLE_MS = 55;
+constexpr uint32_t ICON_ASK_MS = 1500;        // a frame names an icon the remote does not hold: ask again at most this often
+constexpr uint32_t STALE_MS = 6000;           // linked but no screen for this long (the main unit sends one every 2 s): say so
