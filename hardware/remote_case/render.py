@@ -46,9 +46,10 @@ b = shot(full + [(T(usbp), (0.85, 0.85, 0.87))], (-165, 45, -70), (-2, 0, 15))
 c = shot(two[1:] + dev, (0, 190, 17), (0, 0, 13), up=(0, 0, -1))
 d = shot(full, (-95, 70, 165), (0, 0, 15))
 e = shot(full, (85, -165, 60), (0, -4, 14), fov=26, light=(0.3, -0.75, 0.35))
-g = shot(full, (0, 0, -190), (0, 0, 0))
+ins = [(T((mf.Manifold.cylinder(P['INS'][1], 1.8, 1.8, 40) - mf.Manifold.cylinder(9, 0.9, 0.9, 32, True)).rotate([-90, 0, 0]).translate([sx * P['SCR_X'], P['INS'][2], P['scr_z']])), (0.85, 0.62, 0.15)) for sx in (-1, 1)]
+g = shot([two[0]] + ins, (0, -190, 17.5), (0, 0, 16), up=(0, 0, -1), light=(-0.3, -0.75, -0.5))
 F = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 22)
 sheet = Image.new('RGB', (1800, 1920), 'white')
-for im, (x, y), cap in ((a, (0, 0), 'FRONT'), (b, (900, 0), 'KNOB END: USB-C WINDOW'), (c, (0, 640), 'INSIDE: BATTERY AND CONNECTORS'), (d, (900, 640), 'BACK: MAGNETS HIDDEN INSIDE'), (e, (0, 1280), 'BOTTOM: M2 SCREWS IN THE CORNER FACETS'), (g, (900, 1280), 'STRAIGHT FROM THE FRONT')):
+for im, (x, y), cap in ((a, (0, 0), 'FRONT'), (b, (900, 0), 'KNOB END: USB-C WINDOW'), (c, (0, 640), 'INSIDE: BATTERY AND CONNECTORS'), (d, (900, 640), 'BACK: MAGNETS HIDDEN INSIDE'), (e, (0, 1280), 'BOTTOM: M2 SCREWS IN THE CORNER FACETS'), (g, (900, 1280), 'TOP HALF FROM THE JOINT: M2 HEAT-SET INSERTS')):
     sheet.paste(im, (x, y)); ImageDraw.Draw(sheet).text((x + 18, y + 14), cap, fill=(20, 20, 20), font=F)
 sheet.save('remote_case_views.png'); print('ok')

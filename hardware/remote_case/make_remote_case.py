@@ -1,4 +1,4 @@
-"""Handheld case for the battery DinMeter remote (Wrangler Air). Two halves split at the mid plane (y = 0), 2 x M2 x 20.
+"""Handheld case for the battery DinMeter remote (Wrangler Air). Two halves split at the mid plane (y = 0), 2 x M2 x 16 into M2 x 4 heat-set brass inserts.
 Shape: flat facets and 45 degree bevels (machined-metal look), jogged grooves and slanted cuts; every outer face is a 45 degree overhang or better when printed on its long side.
 Usage: python3 make_remote_case.py [mirror] [sidetop]   (mirror = USB-C slot at the other end; sidetop = side magnets in the top side)
 Magnets, all 10 x 2 mm discs: two in the back wall (put in from inside before closing, 0.8 mm skin outside), two in a long side wall
@@ -31,7 +31,8 @@ SIDE_MAG_X = 15.0               # side magnets: clear of the screw heads
 SIDE_SKIN = 0.8                 # 2 more magnets 10 x 2 in a long side wall, put in from INSIDE like the back ones; this skin stays outside
 SIDE_MAG_TOP = 'sidetop' in sys.argv   # default: the bottom long side (the screw-head side); 'sidetop' puts them in the top side
 USB_Z_BEHIND, USB_Y, USB_Zs = 10.6, 14.0, 9.0   # slot for the plug overmould in the knob-end wall: centre behind the bezel, size along y and z
-SCR_X, PILOT, CLEAR, CB_D, SEAT_Y = 25.2, 1.7, 2.4, 4.2, 12.1   # M2 x 20 self-tapping into the top half; the head sits on y = -SEAT_Y, in the corner facet
+SCR_X, CLEAR, CB_D, SEAT_Y = 25.95, 2.4, 4.2, 12.1   # M2 x 16; the head sits on y = -SEAT_Y, in the corner facet; x = the middle of the end wall
+INS_D, INS_L, INS_HOLE, INS_LIP, INS_LIP_D = 3.2, 4.0, 7.0, 0.4, 3.8   # heat-set insert ruthex RX-M2x4 (outer 3.6, hole 3.2, min wall 1.3), pressed in from the split face of the top half; the shallow lip takes the squeezed-out plastic
 
 pl, pw = BEZ_L + 2 * PLAY, BEZ_W + 2 * PLAY
 OL, OW = pl + 2 * WALL_END, pw + 2 * WALL
@@ -86,7 +87,8 @@ for sx in (-1, 1):                                                              
     cyl = lambda d, h, y0: mf.Manifold.cylinder(h, d / 2, d / 2, 48).rotate([-90, 0, 0]).translate([sx * SCR_X, y0, scr_z])
     case -= cyl(CLEAR, OW / 2 + 0.02, -OW / 2 - 0.01)          # clearance in the bottom half
     case -= cyl(CB_D, OW / 2 - SEAT_Y + 0.01, -OW / 2 - 0.01)   # head recess
-    case -= cyl(PILOT, 9.5, -0.01)                             # pilot in the top half (the screw ends at y = 7.9)
+    case -= cyl(INS_D, INS_HOLE, 0.0)                          # insert hole in the top half, the rest of the depth is room for the screw tip and melted plastic
+    case -= cyl(INS_LIP_D, INS_LIP, 0.0)
 # --- grooves -------------------------------------------------------------------------------------------
 def on_back(cs): return cs.extrude(GRV_D + 1).translate([0, 0, DEPTH - GRV_D])
 def on_side(cs, s): # 2D (x, z) on the long side s = +1 top, -1 bottom
@@ -109,11 +111,12 @@ def save(m, name):
     o = m.to_mesh(); t = trimesh.Trimesh(o.vert_properties[:, :3], o.tri_verts); t.export(name); return t
 tt, tb, tc = save(top, 'remote_case_top.stl'), save(bot, 'remote_case_bottom.stl'), save(case, 'remote_case_assembled.stl')
 P = dict(OL=OL, OW=OW, DEPTH=DEPTH, z_bez0=z_bez0, z_bez1=z_bez1, z_body1=z_body1, z_bat1=z_bat1, usb_z=usb_z, usb_s=usb_s, scr_z=scr_z,
-         BEZ=[BEZ_L, BEZ_W, BEZ_T], BODY=[BODY_L, BODY_W, BODY_D], REAR=REAR, SCR_X=SCR_X, SEAT_Y=SEAT_Y, USB=[USB_Y, USB_Zs], LIP=[LIP_T, LIP_OVER],
+         BEZ=[BEZ_L, BEZ_W, BEZ_T], BODY=[BODY_L, BODY_W, BODY_D], REAR=REAR, SCR_X=SCR_X, SEAT_Y=SEAT_Y, INS=[INS_D, INS_L, INS_LIP], USB=[USB_Y, USB_Zs], LIP=[LIP_T, LIP_OVER],
          MAG=[MAG_D, MAG_T, MAG_X], SIDE_MAG=[SIDE_SKIN, side_s, side_z, SIDE_MAG_X], vol_top=tt.volume / 1000, vol_bot=tb.volume / 1000)
 json.dump(P, open('params.json', 'w'), indent=1)
 print(f"case {OL:.1f} x {OW:.1f} x {DEPTH:.1f} (+ knob 8.6) | top {tt.volume/1000:.1f} cm3 wt {tt.is_watertight} | bottom {tb.volume/1000:.1f} cm3 wt {tb.is_watertight}")
 bx = BODY_L / 2 + PLAY
 print(f"side magnets: {'top' if SIDE_MAG_TOP else 'bottom'} long side, x +-{SIDE_MAG_X}, z {side_z:.1f}; gap to the screw-head recess along x {SCR_X-CB_D/2-(SIDE_MAG_X+MAG_D/2):.2f}; skin outside {SIDE_SKIN}, pocket {OW/2-SIDE_SKIN-BODY_W/2-PLAY:.1f} deep from inside, closed by the DinMeter body")
 print(f"screws x +-{SCR_X}, z {scr_z:.1f}: wall to the body space {SCR_X-CLEAR/2-bx:.2f}, to the end face {OL/2-SCR_X-CLEAR/2:.2f}, to the USB slot along z {scr_z-CLEAR/2-(usb_z+USB_Zs/2):.2f}, to the back face {(DEPTH-BEV_B-scr_z)-CB_D/2:.2f} (to the bevel)")
+print(f"insert hole {INS_D} x {INS_HOLE}: wall inside {SCR_X-INS_D/2-bx:.2f}, outside {OL/2-SCR_X-INS_D/2:.2f} (min 1.3), to the USB slot {scr_z-INS_D/2-(usb_z+USB_Zs/2):.2f}; M2 x 16 ends at y {16-SEAT_Y:.1f}, thread engaged {16-SEAT_Y-INS_LIP:.1f} of {INS_L}")
 print(f"usb slot {USB_Y} (y) x {USB_Zs} (z) in the {'far' if MIRROR_USB else 'knob'} end, z {usb_z-USB_Zs/2:.1f}..{usb_z+USB_Zs/2:.1f}, tunnel {OL/2-bx:.1f} long; room behind the body {REAR}; back wall {BACK}; long wall {OW/2-(BODY_W/2+PLAY):.1f}")
