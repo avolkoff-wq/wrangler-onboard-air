@@ -31,6 +31,7 @@ inline void sndId(uint8_t id) {
     case 11: sndRepeat({1800, 110, 90}, 2); break;                                  // refused
     case 12: sndRepeat({2800, 15, 0}, 1); break;                                    // compressor tick
     case 13: sndRepeat({1000, 60, 0}, 1); break;                                    // valve knock
+    case 15: sqN = 0; sqI = 0; sqNext = 0; sq[sqN++] = {1300, 22, 40}; sq[sqN++] = {1300, 30, 0}; break;   // end of a carousel (0.9.0)
     default: break;                                                                 // 1 tick, 2 click: played here on the own knob
   }
 }

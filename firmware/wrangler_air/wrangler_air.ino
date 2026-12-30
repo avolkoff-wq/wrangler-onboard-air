@@ -754,6 +754,7 @@ void loop() {
         int cur = 0; for (int k = 0; k < n; k++) if (pos[k] == ringNow()) cur = k;
         cur = ((cur + steps) % n + n) % n;
         menuSel = pos[cur] == POS_MENU; purgeSel = pos[cur] == POS_PURGE;
+        if (menuSel) sound::edge();   // the end of the ring
         if (pos[cur] < N_PRESETS) { settings.preset = pos[cur]; settings.target = settings.presetBar(pos[cur]); }
         pump.clearResult();
       }
@@ -805,7 +806,11 @@ void loop() {
     } break;
 
     case Screen::MENU:
-      if (steps) { const int n = menuLen(); menuPos = ((menuPos + steps) % n + n) % n; }   // round, at every level
+      if (steps) {
+        const int n = menuLen(); menuPos = ((menuPos + steps) % n + n) % n;   // round, at every level
+        const int e = menuEntry(menuPos);
+        if (e == -1 || e == M_EXIT) sound::edge();   // the end of the ring: BACK in a group, EXIT on the top level
+      }
       if (b == input::Btn::LONG) { screen = Screen::MAIN; menuGroup = -1; }          // hold leaves the menu from any level
       if (b == input::Btn::SHORT) {
         const int e = menuEntry(menuPos);
@@ -895,7 +900,7 @@ void loop() {
       break;
 
     case Screen::LEARN_PICK:   // LEARN INFLATE / LEARN DEFLATE (valve builds) / BACK
-      if (steps) learnPos = constrain(learnPos + steps, 0, LEARN_N - 1);
+      if (steps) { learnPos = constrain(learnPos + steps, 0, LEARN_N - 1); if (learnPos == LEARN_N - 1) sound::edge(); }   // BACK
       if (b == input::Btn::LONG) screen = Screen::MENU;
       if (b == input::Btn::SHORT) {
         const Mode m = learnItem(learnPos);
@@ -944,7 +949,7 @@ void loop() {
       break;
 
     case Screen::BT:   // menu BLUETOOTH: [x] BT ON / PAIR A PHONE / BIND REMOTE / FORGET ALL / BACK
-      if (steps) btPos = ((btPos + steps) % BT_ROWS + BT_ROWS) % BT_ROWS;
+      if (steps) { btPos = ((btPos + steps) % BT_ROWS + BT_ROWS) % BT_ROWS; if (btPos == BT_ROWS - 1) sound::edge(); }
       if (b == input::Btn::LONG) { ble::pairStop(); screen = Screen::MENU; }
       if (b == input::Btn::SHORT) {
         if (ble::pairing()) ble::pairStop();                           // any press closes the PIN window
@@ -969,7 +974,7 @@ void loop() {
       break;
 
     case Screen::OUT_TEST:   // IO TEST: COMPRESSOR (K1) / VALVE (K4) / BACK: press = on (up to 30 s) / off, never both
-      if (steps) outPos = constrain(outPos + steps, 0, OUT_N - 1);
+      if (steps) { outPos = constrain(outPos + steps, 0, OUT_N - 1); if (outPos == OUT_N - 1) sound::edge(); }   // BACK
       if (b == input::Btn::LONG) { pump.stop(); screen = Screen::MENU; }
       if (b == input::Btn::MID && pump.pulsing()) pump.stop();          // a medium press switches an output off, never on
       if (b == input::Btn::SHORT) {

@@ -273,7 +273,7 @@ void loop() {
     // no link: the remote's own short list
     if (local == Local::WAIT) { if (ev == proto::Ev::SHORT) { local = Local::MENU; lmPos = 0; forgetArm = 0; sndClick(); dirty = true; } }
     else {
-      if (steps) { lmPos = ((lmPos + steps) % LM_N + LM_N) % LM_N; sndTick(); dirty = true; }
+      if (steps) { lmPos = ((lmPos + steps) % LM_N + LM_N) % LM_N; if (lmPos == LM_N - 1) sndId(15); else sndTick(); dirty = true; }   // BACK: the end sound
       if (ev == proto::Ev::LONG) { local = Local::WAIT; dirty = true; }
       if (ev == proto::Ev::SHORT) {
         sndClick(); dirty = true;

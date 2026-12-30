@@ -35,6 +35,9 @@ inline void beep(int n = 1)  { mark(n == 1 ? 5 : n == 2 ? 7 : 14); repeat({HIGH_
 // input feedback (0.6.2, owner): a turn ticks, a press clicks, a hold is one lower tone, opening the menu a rising three-note call.
 // They never cut a result or an error sound short: input feedback is skipped while one is playing (the .ino checks busy()).
 inline void tick()           { mark(1); repeat({2600, 15, 0}, 1); }
+// 0.9.0, owner: the end of a carousel (MENU on the main screen, EXIT on the top menu, BACK in a group or list) sounds
+// different from a tick: a low double knock
+inline void edge()           { mark(15); static const Note n[] = {{1300, 22, 40}, {1300, 30, 0}}; play(n, 2); }
 inline void click()          { mark(2); repeat({HIGH_HZ, 45, 0}, 1); }
 inline void hold()           { mark(3); repeat({2200, 160, 0}, 1); }
 inline void menuIn()         { mark(4); static const Note n[] = {{2400, 70, 25}, {3000, 70, 25}, {3700, 130, 0}}; play(n, 3); }
