@@ -110,13 +110,15 @@ void drawLines(std::initializer_list<Ln> ls, int top = 0, int bottom = -1) {
     for (int q = 0; q < k && n < 16; q++) rows[n++] = { parts[q], f, l.c, canvas.fontHeight() };
   }
   int total = 0; for (int q = 0; q < n; q++) total += rows[q].h;
-  const float gap = max(2.0f, (float)(bottom - top - total) / (n + 1));
+  // 0.9.1: lines in a card have less height: the line steps shrink to 72 % (the fonts' own spacing) before they overlap
+  const float k = total + 2 * (n + 1) > bottom - top ? max(0.72f, (float)(bottom - top - 2 * (n + 1)) / total) : 1.0f;
+  const float gap = max(2.0f, (float)(bottom - top - total * k) / (n + 1));
   float y = top + gap;
   canvas.setTextDatum(top_center);
   for (int q = 0; q < n; q++) {
     canvas.setFont(rows[q].f); canvas.setTextColor(rows[q].c);
     dlString(rows[q].t, W() / 2, (int)y);
-    y += rows[q].h + gap;
+    y += rows[q].h * k + gap;
   }
 }
 
@@ -340,7 +342,7 @@ void drawPresetIcon(int preset, float ox, float oy, float w) {
 // its own scene, SceneArt.purge): a moving icon would be a new icon blob every pass.
 void drawPurgeIcon(float ox, float oy, float w, bool open, uint16_t bg) {
   struct Mute { Mute() { dl::mute++; } ~Mute() { dl::mute--; } } muteIcon;
-  const float s = w / 52.0f, cx = ox + 16.5f * s, cy = oy + 16.2f * s, R = 13.6f * s;
+  const float s = w / 52.0f, cx = ox + 12.5f * s, cy = oy + 17 * s, R = 11 * s;
   auto disc = [&](float x, float y, float r, uint16_t c) { canvas.fillSmoothCircle(lroundf(x), lroundf(y), max(1L, lroundf(r)), c); };
   auto mix = [&](uint16_t a, uint16_t b, float k) {          // a -> b
     auto m = [&](int x, int y) { return (int)lroundf(x + (y - x) * k); };
@@ -361,20 +363,29 @@ void drawPurgeIcon(float ox, float oy, float w, bool open, uint16_t bg) {
     canvas.drawWideLine(lroundf(cx), lroundf(cy), lroundf(cx + R * 0.54f * cosf(a)), lroundf(cy + R * 0.54f * sinf(a)), max(1.2f, 1.15f * s), rim);
   }
   disc(cx, cy, R * 0.17f, rim); disc(cx, cy, R * 0.08f, dark);
-  // the valve stem on the rim, pointing at the cloud
-  const float vx = cx + R * 0.6f, vy = cy - R * 0.16f, ex = cx + R * 1.22f, ey = cy - R * 0.3f;
-  canvas.drawWideLine(lroundf(vx), lroundf(vy), lroundf(ex), lroundf(ey), max(1.0f, 0.9f * s), rgb(255, 190, 60));
-  // the air: puffs from the stem to the right and up, growing and thinning out; the oldest first
-  constexpr int N = 7;
-  const float t = open ? (millis() % 1400) / 1400.0f : 0.35f;
-  const uint16_t air = open ? rgb(235, 246, 255) : rgb(150, 158, 170);
-  for (int j = N - 1; j >= 0; j--) {
-    const float ph = (j + fmodf(t * N, 1.0f)) / N;           // 0 at the stem .. 1 gone
-    const int id = (j - (int)(t * N) + 4 * N) % N;           // the same puff keeps its shape on the way
-    const float x = ex + (1.5f + 17.5f * ph) * s, y = ey - (6.0f * ph - 2.2f * sinf(id * 2.4f) * ph) * s, r = (1.1f + 4.6f * ph) * s;
-    const uint16_t c = mix(air, bg, 0.08f + 0.85f * ph * ph), sh = mix(c, bg, 0.3f);
-    disc(x + r * 0.25f, y + r * 0.45f, r * 0.85f, sh);       // a shaded belly, then three lobes
-    disc(x - r * 0.6f, y + r * 0.1f, r * 0.62f, c); disc(x + r * 0.65f, y - r * 0.05f, r * 0.66f, c); disc(x, y - r * 0.35f, r * 0.8f, c);
+  // 0.9.1, owner: no smoke and no burst (a cigarette, then a puncture): the tyre, a hose and the deflate valve itself, a
+  // brass body with the coil on top. Open: the coil lit blue and air streaming out of the valve's outlet; closed: grey.
+  auto line = [&](float x0, float y0, float x1, float y1, float lw, uint16_t c) { canvas.drawWideLine(x0, y0, x1, y1, max(0.5f, lw / 2), c); };
+  auto box = [&](float x0, float y0, float x1, float y1, float r, uint16_t c) {
+    canvas.fillSmoothRoundRect(lroundf(x0), lroundf(y0), max(1L, lroundf(x1 - x0)), max(1L, lroundf(y1 - y0)), max(0L, lroundf(r)), c);
+  };
+  const float vy = oy + 24 * s, X0 = ox;
+  const uint16_t brass = rgb(214, 170, 72), brassD = mix(brass, 0, 0.45f), coil = open ? rgb(124, 200, 240) : rgb(96, 100, 108);
+  line(cx + R * 0.62f, cy + R * 0.2f, X0 + 30 * s, vy, 2.2f * s, rgb(46, 48, 54));                               // the hose
+  box(X0 + 29 * s, vy - 3.2f * s, X0 + 41 * s, vy + 3.2f * s, 1.2f * s, brass);                                  // the body
+  canvas.fillTriangle(X0 + 31 * s, vy - 2.2f * s, X0 + 35 * s, vy, X0 + 31 * s, vy + 2.2f * s, brassD);          // the valve sign
+  canvas.fillTriangle(X0 + 39 * s, vy - 2.2f * s, X0 + 35 * s, vy, X0 + 39 * s, vy + 2.2f * s, brassD);
+  box(X0 + 34.2f * s, vy - 6 * s, X0 + 35.8f * s, vy - 3 * s, 0.3f * s, rgb(150, 150, 150));                   // the stem
+  box(X0 + 31 * s, vy - 15 * s, X0 + 39 * s, vy - 6 * s, 1.6f * s, coil);                                       // the coil
+  for (int k = 0; k < 3; k++) line(X0 + 31.8f * s, vy - (13 - 3 * k) * s, X0 + 38.2f * s, vy - (13 - 3 * k) * s, 0.6f * s, mix(coil, 0, 0.3f));
+  box(X0 + 41 * s, vy - 1.6f * s, X0 + 43 * s, vy + 1.6f * s, 0.4f * s, mix(brass, 0, 0.2f));                   // the outlet
+  if (!open) return;
+  const float t = (millis() % 900) / 900.0f;
+  const uint16_t air = rgb(228, 242, 255);
+  for (int k = 0; k < 5; k++) {                                                                                  // the air
+    const float a = (-36 + 18 * k) * DEG_TO_RAD, u = fmodf(t + k * 0.37f, 1.0f), ox2 = X0 + 43 * s;
+    const float d0 = (1 + 5 * u) * s, d1 = d0 + (3 + 2 * u) * s;
+    line(ox2 + d0 * cosf(a), vy + d0 * sinf(a), ox2 + d1 * cosf(a), vy + d1 * sinf(a), 1.1f * s, mix(air, bg, 0.1f + 0.65f * u * u));
   }
 }
 
@@ -386,8 +397,9 @@ void textAt(const String& t, int x, int y, Font f, uint16_t c, textdatum_t d, Fo
 // bottom hint: what the knob and the button do right now ("hold" = the 2 s long press). Font2, wraps to 2 lines
 // (portrait); if it still does not fit, the 8 px Font0. Returns the top of the hint; hintTop keeps it for the hold bar.
 int hintTop = 0;
-int drawHint(const String& t, uint16_t c = 0, int bottom = -1) {
+int drawHint(const String& t, uint16_t c = 0, int bottom = -1, int maxWidth = 0) {   // 0.9.1: maxWidth for the hint card
   if (!c) c = C_GREY;
+  const int mw = maxWidth ? maxWidth : W() - 4;
   if (bottom < 0) bottom = H();
   // wrap at the double spaces between the "control: action" groups, so a group is never split
   auto wrapGroups = [&](String* out) {
@@ -395,7 +407,7 @@ int drawHint(const String& t, uint16_t c = 0, int bottom = -1) {
     while (i <= (int)t.length() && n < 3) {
       int j = t.indexOf("  ", i); if (j < 0) j = t.length();
       const String g = t.substring(i, j), cand = cur.length() ? cur + "  " + g : g;
-      if (cur.length() && canvas.textWidth(cand) > W() - 4) { out[n++] = cur; cur = g; } else cur = cand;
+      if (cur.length() && canvas.textWidth(cand) > mw) { out[n++] = cur; cur = g; } else cur = cand;
       i = j + 2;
     }
     if (cur.length() && n < 3) out[n++] = cur;
@@ -406,7 +418,7 @@ int drawHint(const String& t, uint16_t c = 0, int bottom = -1) {
   // first. Only when even the first group is too wide (the PUMP CHECK advice) the old wrapped Font2 text is used.
   {
     String up = t; up.toUpperCase();
-    const int maxW = W() - 6;
+    const int maxW = mw - 2;
     Font bf = nullptr; String show;
     canvas.setFont(F_TEXT);
     if (canvas.textWidth(up) <= maxW) { bf = F_TEXT; show = up; }

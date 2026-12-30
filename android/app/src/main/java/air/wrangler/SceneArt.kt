@@ -517,37 +517,44 @@ object SceneArt {
             c.restore()
         }
         p.color = 0xFF8D9199.toInt(); c.drawCircle(x, y, rr * 0.17f, p); p.color = 0xFF1A1B1F.toInt(); c.drawCircle(x, y, rr * 0.11f, p)
-        // the valve stem: rubber foot on the rim, brass, pointing at the cloud
-        val sx = x + rr * 0.58f; val sy = y - rr * 0.17f; val ex = x + rr * 0.92f; val ey = y - rr * 0.27f
+        // 0.9.8, owner: no smoke, no burst (a cigarette, then a puncture). As the DinMeter (ui_draw.h drawPurgeIcon), in its
+        // units (the tyre there is 11 wide in radius, centred at 12.5, 17): a hose from the rim to the deflate valve, a
+        // brass body with the coil on top. Open: the coil glows blue and air streams out of the outlet.
+        val U = rr / 11f
+        fun X(u: Float) = x + (u - 12.5f) * U
+        fun Y(u: Float) = y + (u - 17f) * U
+        val vy = 24f
         p.strokeCap = Paint.Cap.ROUND; p.style = Paint.Style.STROKE
-        p.strokeWidth = rr * 0.085f; p.color = 0xFF0E0F11.toInt(); c.drawLine(sx, sy, sx + (ex - sx) * 0.4f, sy + (ey - sy) * 0.4f, p)
-        p.strokeWidth = rr * 0.05f; p.color = 0xFFD9A441.toInt(); c.drawLine(sx + (ex - sx) * 0.35f, sy + (ey - sy) * 0.35f, ex, ey, p)
-        // the jet: fast streaks fanning out of the stem, only with the valve open
-        if (flow > 0.02f) for (k in 0 until 9) {
-            val u = (ta * 3.1f + k * 0.37f) % 1f; val a = Math.toRadians(-16.0 + (k - 4) * 3.2)
-            val d0 = rr * (0.06f + 0.9f * u); val d1 = d0 + rr * 0.22f
-            p.strokeWidth = rr * 0.014f; p.color = ((150 * flow * (1 - u)).toInt() shl 24) or 0xFFFFFF
-            c.drawLine(ex + (d0 * cos(a)).toFloat(), ey + (d0 * sin(a)).toFloat(), ex + (d1 * cos(a)).toFloat(), ey + (d1 * sin(a)).toFloat(), p)
+        p.strokeWidth = 2.2f * U; p.color = 0xFF2E3036.toInt()
+        path.reset(); path.moveTo(x + rr * 0.62f, y + rr * 0.2f); path.quadTo(X(25f), Y(vy + 3f), X(30f), Y(vy)); c.drawPath(path, p)   // the hose
+        p.style = Paint.Style.FILL
+        r.set(X(29f), Y(vy - 3.2f), X(41f), Y(vy + 3.2f))                                                    // the body, brass
+        p.color = Color.BLACK; p.shader = LinearGradient(0f, r.top, 0f, r.bottom, 0xFFF0C868.toInt(), 0xFF9A7426.toInt(), Shader.TileMode.CLAMP)
+        c.drawRoundRect(r, 1.2f * U, 1.2f * U, p); p.shader = null
+        p.color = 0xFF6E521A.toInt()                                                                          // the valve sign
+        path.reset(); path.moveTo(X(31f), Y(vy - 2.2f)); path.lineTo(X(35f), Y(vy)); path.lineTo(X(31f), Y(vy + 2.2f)); path.close(); c.drawPath(path, p)
+        path.reset(); path.moveTo(X(39f), Y(vy - 2.2f)); path.lineTo(X(35f), Y(vy)); path.lineTo(X(39f), Y(vy + 2.2f)); path.close(); c.drawPath(path, p)
+        p.color = 0xFF969696.toInt(); r.set(X(34.2f), Y(vy - 6f), X(35.8f), Y(vy - 3f)); c.drawRect(r, p)   // the stem
+        val lit = flow > 0.5f
+        if (lit) {   // the coil's glow
+            p.shader = RadialGradient(X(35f), Y(vy - 10.5f), 9f * U, 0x557CC8F0, Color.TRANSPARENT, Shader.TileMode.CLAMP); c.drawCircle(X(35f), Y(vy - 10.5f), 9f * U, p); p.shader = null
         }
-        p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT
-        // the cloud: puffs of five lobes, born at the stem, growing, curling up and thinning out; the oldest behind
-        val n = 16; val life = 2.2f; val head = ta / life * n
-        for (j in n - 1 downTo 0) {
-            val ph = (j + (head - floor(head))) / n; val id = floor(head).toInt() - j
-            fun rnd(q: Int): Float { val v = sin(id * 12.9898f + q * 78.233f) * 43758.547f; return v - floor(v) }
-            val ease = 1 - (1 - ph) * (1 - ph)
-            val dist = rr * (0.08f + (1.15f + 1.0f * flow) * ease)
-            val px = ex + dist; val py = ey - rr * (0.28f * ease + 0.5f * ph * ph) + rr * 0.55f * (rnd(1) - 0.5f) * ph
-            val size = rr * (0.05f + (0.2f + 0.26f * flow) * ease) * (0.8f + 0.4f * rnd(2))
-            val alpha = (0.34f + 0.5f * flow) * (1 - ph) * min(1f, ph * 8f + 0.35f)
-            for (q in 0 until 5) {
-                val a = q * 2 * PI / 5 + rnd(3) * 6.28 + ta * 0.5 * (rnd(4) - 0.5f)
-                val lx = px + (size * 0.55f * cos(a)).toFloat(); val ly = py + (size * 0.5f * sin(a)).toFloat(); val lr = size * (0.6f + 0.35f * rnd(5 + q))
-                val lit = if (sin(a) < 0) 0xF4FAFF else 0xB4C4D4      // top lobes in the light, the belly shaded
-                p.color = Color.BLACK; p.shader = RadialGradient(lx, ly, lr, intArrayOf(((255 * alpha * 0.75f).toInt() shl 24) or lit, ((255 * alpha * 0.45f).toInt() shl 24) or lit, lit), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-                c.drawCircle(lx, ly, lr, p); p.shader = null
+        r.set(X(31f), Y(vy - 15f), X(39f), Y(vy - 6f))                                                       // the coil
+        p.color = Color.BLACK; p.shader = LinearGradient(r.left, 0f, r.right, 0f, if (lit) 0xFF9CDCFF.toInt() else 0xFF70747C.toInt(), if (lit) 0xFF4C9AD0.toInt() else 0xFF45484F.toInt(), Shader.TileMode.CLAMP)
+        c.drawRoundRect(r, 1.6f * U, 1.6f * U, p); p.shader = null
+        p.color = 0x40000000; for (k in 0 until 3) { val yy = Y(vy - 13f + 3f * k); c.drawRect(X(31.8f), yy - 0.3f * U, X(38.2f), yy + 0.3f * U, p) }
+        p.color = 0xFFB8903C.toInt(); r.set(X(41f), Y(vy - 1.6f), X(43f), Y(vy + 1.6f)); c.drawRoundRect(r, 0.4f * U, 0.4f * U, p)   // the outlet
+        if (flow > 0.02f) {
+            p.style = Paint.Style.STROKE; p.strokeWidth = 1.1f * U
+            for (k in 0 until 7) {   // the air
+                val u = (ta * 1.1f + k * 0.37f) % 1f; val a = Math.toRadians(-40.0 + 13.3 * k)
+                val d0 = (1f + 7f * u) * U; val d1 = d0 + (3f + 3f * u) * U
+                p.color = ((230 * flow * (1 - 0.8f * u * u)).toInt() shl 24) or 0xE4F2FF
+                c.drawLine(X(43f) + (d0 * cos(a)).toFloat(), Y(vy) + (d0 * sin(a)).toFloat(), X(43f) + (d1 * cos(a)).toFloat(), Y(vy) + (d1 * sin(a)).toFloat(), p)
             }
+            p.style = Paint.Style.FILL
         }
+        p.strokeCap = Paint.Cap.BUTT
     }
 
     private fun custom(c: Canvas, w: Float, h: Float) {   // studio: dark backdrop, a floor with a reflection, a gauge

@@ -260,6 +260,48 @@ String shortEntry(int e, const String& label) {
   return label;
 }
 
+// the chosen card of a menu or list carousel: picture, name (two lines if needed), value or the ON / OFF pill.
+// kind as menuRow: 0 action, 1 group, 2 back, 3 exit, 4 on, 5 off, 6 waiting for the second press (red), 7 greyed out
+void carBig(const car::R& s, String label, const String& value, uint8_t kind, uint8_t id) {
+  const bool por = portrait(), scene = id < 8;
+  if (kind == 2) label = "BACK";
+  const uint16_t lc = kind == 6 ? TFT_RED : kind == 7 ? C_GREY : TFT_WHITE;
+  if (!por) {
+    int textW;
+    if (scene) { car::icon(id, s.x + 6, s.y + 8, 96, 60); textW = s.w - 112; }
+    else { car::icon(id, s.x + 10, s.y + 11, 52, 52); textW = s.w - 76; }
+    // owner 30.12: names F_MID or bigger; two lines split at the balancing word, the value / ON-OFF row under them
+    Font f = car::fitFont(label, textW, {F_LARGE, F_MID});
+    String parts[2]; int k = 1; parts[0] = label;
+    if (canvas.textWidth(label) > textW) { f = F_MID; k = car::split2(label, textW, f, parts); }
+    if (k == 2) { canvas.setFont(f); if (max(canvas.textWidth(parts[0]), canvas.textWidth(parts[1])) > textW) f = F_TEXT; }
+    const bool val = kind == 4 || kind == 5 || value.length();
+    const int y0 = k > 1 ? s.y + 4 : (val ? s.y + 9 : s.y + 22);
+    for (int j = 0; j < k; j++) textAt(parts[j], s.x + s.w - 8, y0 + j * 21, f, lc, top_right);
+    const int vb = s.y + s.h - 4;   // bottom of the value row
+    if (kind == 4 || kind == 5) {
+      const bool on = kind == 4; const int pw = 46, ph = 19, px = s.x + s.w - 8 - pw;
+      dlFillRRect(px, vb - ph, pw, ph, 9, on ? rgb(48, 209, 88) : rgb(72, 72, 74));
+      textAt(on ? "ON" : "OFF", px + pw / 2, vb - ph / 2, F_TEXT, TFT_WHITE, middle_center);
+    } else if (value.length()) textAt(value, s.x + s.w - 8, vb + 1, k > 1 ? F_TEXT : car::fitFont(value, textW, {F_MID, F_TEXT}), C_LGREY, bottom_right);
+  } else {
+    if (scene) car::icon(id, s.x + (s.w - 96) / 2, s.y + 5, 96, 60);
+    else car::icon(id, s.x + (s.w - 54) / 2, s.y + 5, 54, 54);
+    const int textW = s.w - 8;
+    String parts[2]; int k = 1; parts[0] = label;
+    Font f = car::fitFont(label, textW, {F_MID});
+    if (canvas.textWidth(label) > textW) k = car::split2(label, textW, f, parts);
+    if (k == 2) { canvas.setFont(f); if (max(canvas.textWidth(parts[0]), canvas.textWidth(parts[1])) > textW) f = F_TEXT; }
+    for (int j = 0; j < k; j++) textAt(parts[j], s.x + s.w / 2, s.y + 64 + j * 23, f, lc, top_center, F_TEXT, textW);
+    const int vy = s.y + s.h - 6;
+    if (kind == 4 || kind == 5) {
+      const bool on = kind == 4; const int pw = 48, ph = 21, px = s.x + (s.w - pw) / 2;
+      dlFillRRect(px, vy - ph, pw, ph, 10, on ? rgb(48, 209, 88) : rgb(72, 72, 74));
+      textAt(on ? "ON" : "OFF", px + pw / 2, vy - ph / 2, F_TEXT, TFT_WHITE, middle_center);
+    } else if (value.length()) textAt(value, s.x + s.w / 2, vy, F_TEXT, C_LGREY, bottom_center);
+  }
+}
+
 void drawMenuCarousel() {
   car::begin(TFT_BLACK);
   const int n = menuLen();
@@ -278,45 +320,7 @@ void drawMenuCarousel() {
   }
   auto big = [&](int i, const car::R& s) {
     String label, value; uint8_t kind; menuRow(i, label, value, kind);
-    const int e = menuEntry(i);
-    const uint8_t id = entryIcon(e);
-    const bool por = portrait(), scene = id < 8;
-    if (kind == 2) label = "BACK";
-    const uint16_t lc = kind == 6 ? TFT_RED : TFT_WHITE;
-    if (!por) {
-      int textW;
-      if (scene) { car::icon(id, s.x + 6, s.y + 8, 96, 60); textW = s.w - 112; }
-      else { car::icon(id, s.x + 10, s.y + 11, 52, 52); textW = s.w - 76; }
-      // owner 30.12: names F_MID or bigger; two lines split at the balancing word, the value / ON-OFF row under them
-      Font f = car::fitFont(label, textW, {F_LARGE, F_MID});
-      String parts[2]; int k = 1; parts[0] = label;
-      if (canvas.textWidth(label) > textW) { f = F_MID; k = car::split2(label, textW, f, parts); }
-      if (k == 2) { canvas.setFont(f); if (max(canvas.textWidth(parts[0]), canvas.textWidth(parts[1])) > textW) f = F_TEXT; }
-      const bool val = kind == 4 || kind == 5 || value.length();
-      const int y0 = k > 1 ? s.y + 4 : (val ? s.y + 9 : s.y + 22);
-      for (int j = 0; j < k; j++) textAt(parts[j], s.x + s.w - 8, y0 + j * 21, f, lc, top_right);
-      const int vb = s.y + s.h - 4;   // bottom of the value row
-      if (kind == 4 || kind == 5) {
-        const bool on = kind == 4; const int pw = 46, ph = 19, px = s.x + s.w - 8 - pw;
-        dlFillRRect(px, vb - ph, pw, ph, 9, on ? rgb(48, 209, 88) : rgb(72, 72, 74));
-        textAt(on ? "ON" : "OFF", px + pw / 2, vb - ph / 2, F_TEXT, TFT_WHITE, middle_center);
-      } else if (value.length()) textAt(value, s.x + s.w - 8, vb + 1, k > 1 ? F_TEXT : car::fitFont(value, textW, {F_MID, F_TEXT}), C_LGREY, bottom_right);
-    } else {
-      if (scene) car::icon(id, s.x + (s.w - 96) / 2, s.y + 5, 96, 60);
-      else car::icon(id, s.x + (s.w - 54) / 2, s.y + 5, 54, 54);
-      const int textW = s.w - 8;
-      String parts[2]; int k = 1; parts[0] = label;
-      Font f = car::fitFont(label, textW, {F_MID});
-      if (canvas.textWidth(label) > textW) k = car::split2(label, textW, f, parts);
-      if (k == 2) { canvas.setFont(f); if (max(canvas.textWidth(parts[0]), canvas.textWidth(parts[1])) > textW) f = F_TEXT; }
-      for (int j = 0; j < k; j++) textAt(parts[j], s.x + s.w / 2, s.y + 64 + j * 23, f, lc, top_center, F_TEXT, textW);
-      const int vy = s.y + s.h - 6;
-      if (kind == 4 || kind == 5) {
-        const bool on = kind == 4; const int pw = 48, ph = 21, px = s.x + (s.w - pw) / 2;
-        dlFillRRect(px, vy - ph, pw, ph, 10, on ? rgb(48, 209, 88) : rgb(72, 72, 74));
-        textAt(on ? "ON" : "OFF", px + pw / 2, vy - ph / 2, F_TEXT, TFT_WHITE, middle_center);
-      } else if (value.length()) textAt(value, s.x + s.w / 2, vy, F_TEXT, C_LGREY, bottom_center);
-    }
+    carBig(s, label, value, kind, entryIcon(menuEntry(i)));
   };
   auto mini = [&](int i, const car::R& s) {
     String label, value; uint8_t kind; menuRow(i, label, value, kind);
@@ -325,6 +329,305 @@ void drawMenuCarousel() {
     car::miniLabel(s, shortEntry(e, label));
   };
   car::cards(n, menuPos, menuGroup < 0 ? car::ID_TOP : car::ID_GROUP, big, mini);
+  push();
+}
+
+// ---------- 0.9.1, owner 30.12 "the same beauty inside": the screens of the menu entries as cards ----------
+// A screen of its own: one card with the entry's picture and title at the top, the lines under them, and the hint in a
+// card of its own at the bottom (like the remote's waiting screen). Drawn through fx like the carousels (car::begin),
+// so the pictures come from the icon pool and the phone and the remote get the same frame.
+struct CardBox { int top, bot; };
+// the hint card's text: one line, as many leading "control: action" groups as fit, in bold 9 pt, else the 16 px font
+void hintLine(const String& t, uint16_t c, int x, int y, int maxW) {
+  String up = t; up.toUpperCase();
+  for (Font f : {F_TEXT, (Font)&fonts::Font2, (Font)&fonts::Font0}) {
+    canvas.setFont(f);
+    String show; int i = 0;
+    while (i < (int)up.length()) {
+      int j = up.indexOf("  ", i); if (j < 0) j = up.length();
+      const String cand = up.substring(0, j);
+      if (canvas.textWidth(cand) > maxW) break;
+      show = cand; i = j + 2;
+    }
+    if (show.length()) { textAt(show, x, y, f, c, middle_center); return; }
+  }
+}
+CardBox cardScreen(uint8_t icon, const String& title, uint16_t tc, const String& hint, uint16_t hc = 0, const String& corner = "") {
+  car::begin(TFT_BLACK);
+  const bool por = portrait();
+  const int hh = hint.length() ? (por ? 26 : 24) : 0, gap = hint.length() ? 4 : 0;
+  const int ch = H() - 8 - hh - gap;
+  dlFillRRect(4, 4, W() - 8, ch, 12, car::CARD);
+  int top;
+  if (!por) {   // a header row: picture, title, the corner value at the right
+    int x = 14;
+    if (icon < 8) { car::icon(icon, 9, 8, 39, 24); x = 54; }          // a preset scene, 104 x 64
+    else if (icon != 0xFF) { car::icon(icon, 10, 7, 26, 26); x = 42; }
+    int tw = W() - x - 10;
+    if (corner.length()) { canvas.setFont(&fonts::Font2); const int cw = canvas.textWidth(corner); textAt(corner, W() - 12, 20, &fonts::Font2, C_LGREY, middle_right); tw -= cw + 6; }
+    textAt(title, x, 20, F_TEXT, tc, middle_left, &fonts::Font2, tw);
+    top = 36;
+  } else {      // 135 px wide: the picture on top, the corner value beside it, the title under them
+    if (icon < 8) car::icon(icon, (W() - 52) / 2, 9, 52, 32);
+    else if (icon != 0xFF) car::icon(icon, (W() - 32) / 2, 9, 32, 32);
+    if (corner.length()) textAt(corner, W() - 10, 12, &fonts::Font2, C_LGREY, top_right);
+    Font f = car::fitFont(title, W() - 16, {F_TEXT, (Font)&fonts::Font2});
+    canvas.setFont(f);
+    if (canvas.textWidth(title) <= W() - 16) { textAt(title, W() / 2, 52, f, tc, middle_center); top = 64; }
+    else {        // two lines split at the balancing word, as the menu cards
+      String parts[2]; car::split2(title, W() - 16, &fonts::Font2, parts);
+      textAt(parts[0], W() / 2, 50, &fonts::Font2, tc, middle_center); textAt(parts[1], W() / 2, 65, &fonts::Font2, tc, middle_center);
+      top = 74;
+    }
+  }
+  if (hh) {
+    const int y = H() - 4 - hh;
+    dlFillRRect(4, y, W() - 8, hh, 8, car::CARD);
+    hintLine(hint, hc ? hc : C_LGREY, W() / 2, y + hh / 2, W() - 16);
+    hintTop = y;
+  } else hintTop = H() - 20;
+  return {top, 4 + ch - 2};
+}
+
+// ---------- the lists inside the menu as carousels ----------
+// row(i, label, value, kind, icon, shortName) as menuRow (carBig kinds); panel(P) draws the panel's text
+template <class Row, class Panel>
+void listCarousel(int n, int cur, uint8_t base, Row row, Panel panel) {
+  car::begin(TFT_BLACK);
+  car::panelBox();
+  panel(car::panel());
+  auto big = [&](int i, const car::R& s) { String l, v, sh; uint8_t k = 0, id = 0; row(i, l, v, k, id, sh); carBig(s, l, v, k, id); };
+  auto mini = [&](int i, const car::R& s) { String l, v, sh; uint8_t k = 0, id = 0; row(i, l, v, k, id, sh); car::miniIcon(id, s); car::miniLabel(s, sh); };
+  car::cards(n, cur, base, big, mini);
+}
+// the panel: a title and a big line (landscape: under each other, a small third line; portrait: side by side)
+void listPanel(const car::R& P, const String& title, const String& big, uint16_t bigCol = TFT_WHITE, const String& small = "") {
+  if (!portrait()) {
+    textAt(title, P.x + 6, P.y + 5, &fonts::Font2, C_LGREY, top_left, &fonts::Font0, P.w - 10);
+    textAt(big, P.x + 6, P.y + 22, F_TEXT, bigCol, top_left, &fonts::Font2, P.w - 10);
+    if (small.length()) textAt(small, P.x + 6, P.y + P.h - 4, &fonts::Font0, C_LGREY, bottom_left);
+  } else {
+    textAt(title, P.x + 6, P.y + P.h / 2, &fonts::Font2, C_LGREY, middle_left, &fonts::Font0, P.w / 2 - 6);
+    textAt(big, P.x + P.w - 6, P.y + P.h / 2, F_TEXT, bigCol, middle_right, &fonts::Font2, P.w / 2 - 6);
+  }
+}
+constexpr uint8_t ID_LEARN = 60, ID_OUT = 66, ID_BT = 72;
+inline String nOf(int i, int n) { return String(i + 1) + "/" + String(n); }
+
+void drawLearnPick() {
+  listCarousel(LEARN_N, learnPos, ID_LEARN,
+    [](int i, String& l, String& v, uint8_t& k, uint8_t& id, String& sh) {
+      const Mode m = learnItem(i);
+      if (m == Mode::INF) { l = "LEARN INFLATE"; sh = "INFLATE"; id = IC_SUB + SI_LEARN_INF; v = "PUMP " + String(CAL_PULSE_MS / 1000) + " S"; }
+      else if (m == Mode::DEF) { l = "LEARN DEFLATE"; sh = "DEFLATE"; id = IC_SUB + SI_LEARN_DEF; v = "VALVE " + String(LEARN_DEF_MS / 1000) + " S"; }
+      else { l = "BACK"; sh = "BACK"; id = IC_BACK; k = 2; }
+    },
+    [](const car::R& P) { listPanel(P, "LEARN TEST", nOf(learnPos, LEARN_N)); });
+  push();
+}
+void drawLearnConf() {
+  const bool def = learnSel == Mode::DEF;
+  const CardBox b = cardScreen(IC_SUB + (def ? SI_LEARN_DEF : SI_LEARN_INF), def ? "LEARN DEFLATE" : "LEARN INFLATE", def ? TFT_SKYBLUE : TFT_ORANGE,
+    learnArm ? (portrait() ? "PRESS: CONFIRM  hold: back" : "PRESS AGAIN: CONFIRM  hold: back") : "press: start  hold: back", learnArm ? TFT_RED : C_LGREY);
+  drawLines({ {def ? "valve " + String(LEARN_DEF_MS / 1000) + " s" : "compressor " + String(CAL_PULSE_MS / 1000) + " s", F_TEXT, TFT_WHITE},
+              {def ? "" : engText(engine()), F_TEXT, engColor(engine())},
+              {"measure, pulse, measure", F_SMALL, C_LGREY} }, b.top, b.bot);
+  push();
+}
+void drawLearnMsg(const String& msg) {
+  const CardBox b = cardScreen(IC_ITEM + M_LEARN, "LEARN TEST", TFT_WHITE, "press: back");
+  drawLines({ {msg, F_TEXT, TFT_ORANGE} }, b.top, b.bot);
+  push();
+}
+
+void drawOutTest() {
+  listCarousel(OUT_N, outPos, ID_OUT,
+    [](int i, String& l, String& v, uint8_t& k, uint8_t& id, String& sh) {
+      if (i == OUT_N - 1) { l = "BACK"; sh = "BACK"; id = IC_BACK; k = 2; return; }
+      const bool valve = i == 1, on = pump.pulsing() && pump.pulseIsValve() == valve;
+      l = valve ? "DEFLATE VALVE" : "COMPRESSOR"; sh = valve ? "VALVE" : "COMP";
+      id = IC_SUB + (valve ? SI_VALVE : SI_COMP); k = on ? 4 : 5;
+    },
+    [](const car::R& P) {
+      const String pt = sensor.fault() ? String("FAULT") : String(fmt(sensor.bar(settings.calA, settings.calB))) + " " + unitName();
+      const String on = pump.pulsing() ? String("ON ") + String((pump.pulseLeft() + 999) / 1000) + " S" : String("");
+      listPanel(P, on.length() ? on : String("OUTPUTS"), pt, sensor.fault() ? TFT_RED : TFT_GREENYELLOW,
+                supply.fitted() ? String("AUX1 ") + String(supply.volts(), 1) + " V" : String("AUX1 --"));
+    });
+  push();
+}
+
+void drawBt() {
+  if (ble::pairing()) {   // the PIN the phone asks for, with the seconds left; the remote needs no PIN (0.8.8)
+    const CardBox b = cardScreen(IC_SUB + (ble::pairRemote ? SI_BIND : SI_PAIR), ble::pairRemote ? "BIND REMOTE" : "PAIR A PHONE", TFT_YELLOW,
+                                 "press: cancel", 0, String(ble::pairLeftMs() / 1000) + " S");
+    if (ble::pairRemote) drawLines({ {"SWITCH THE REMOTE ON", F_TEXT, TFT_WHITE, F_SMALL}, {"it binds by itself", F_SMALL, C_LGREY} }, b.top, b.bot);
+    else drawLines({ {"TYPE ON THE PHONE", F_TEXT, TFT_WHITE, F_SMALL}, {String(ble::pin), F_LARGE, TFT_YELLOW} }, b.top, b.bot);
+    push(); return;
+  }
+  listCarousel(BT_ROWS, btPos, ID_BT,
+    [](int i, String& l, String& v, uint8_t& k, uint8_t& id, String& sh) {
+      const bool off = !ble::on;
+      switch (i) {
+        case 0: l = "BT ON"; sh = "BT"; id = IC_SUB + SI_BT_ON; k = settings.bt ? 4 : 5; break;
+        case 1: l = "PAIR A PHONE"; sh = "PHONE"; id = IC_SUB + SI_PAIR; k = off ? 7 : 0; break;
+        case 2: l = "BIND REMOTE"; sh = "REMOTE"; id = IC_SUB + SI_BIND; k = off ? 7 : 0; break;
+        case 3: { const bool arm = btForgetArm && millis() - btForgetArm < 3000;
+                  l = arm ? "PRESS AGAIN" : "FORGET ALL"; sh = "FORGET"; id = IC_SUB + SI_FORGET; k = arm ? 6 : off ? 7 : 0; } break;
+        default: l = "BACK"; sh = "BACK"; id = IC_BACK; k = 2; break;
+      }
+    },
+    [](const car::R& P) {
+      if (!ble::on) { listPanel(P, "BLUETOOTH", "OFF", C_GREY); return; }
+      listPanel(P, "BLUETOOTH", String(ble::bonds()) + (portrait() ? "/" + String(ble::connected()) : String(" PAIRED")), TFT_WHITE,
+                String(ble::connected()) + " ON LINE");
+    });
+  push();
+}
+
+// ---------- the screens of their own ----------
+void drawEdit() {
+  const bool off = editItem == M_OFFSET, omx = editItem == M_OFFMAX;
+  String hint, title, val;
+  if (off) {
+    title = "OFFSET WHILE PUMPING"; val = offText(editIdx);
+    hint = "learned now: " + (settings.c > 0 ? "c " + String(settings.c, 1) + " s" : String(settings.offset, 2) + " bar");
+  } else if (omx) {   // AUTO shows what it would use now: 1.5 x learned offset + 0.1 (0.60 until learned)
+    Settings a = settings; a.omAuto = true;
+    title = "MAX OFFSET (SAFETY)"; val = editIdx ? String(omxVal(editIdx), 2) + " bar" : "AUTO " + String(a.offCap(), 2);
+    hint = "learned offset " + String(settings.offset, 2) + (settings.learned ? " bar" : " bar (default)");
+  } else {
+    title = "SETTLE BEFORE MEASURE"; val = setText(editIdx);
+    hint = "last auto: " + String(settings.settleLearn, 1) + " s";
+  }
+  const CardBox b = cardScreen(IC_ITEM + editItem, title, TFT_CYAN, "press: save  hold: back  turn: change");
+  drawLines({ {val, F_LARGE, TFT_GREENYELLOW, F_MID}, {hint, F_SMALL, TFT_LIGHTGREY} }, b.top, b.bot);
+  push();
+}
+// menu AUX1 TRIM: the AUX1 volts as shown after the trim; set them to what a multimeter reads on AUX1
+void drawTrim(float shown, float trim) {
+  const CardBox b = cardScreen(IC_ITEM + M_VTRIM, "AUX1: MATCH THE METER", TFT_CYAN, "press: save  hold: back  turn: 0.05 V");
+  drawLines({ {String(shown, 2) + " V", F_LARGE, TFT_GREENYELLOW, F_MID}, {"trim x" + String(trim, 3), F_SMALL, TFT_LIGHTGREY} }, b.top, b.bot);
+  push();
+}
+// menu ENGINE ON VOLTS: AUX1 at or above this = engine runs (no extra press before inflating), off again below it - 0.2 V
+void drawEngV(float v) {
+  const bool def = fabsf(v - ENGINE_ON_V) < 0.05f;
+  const CardBox b = cardScreen(IC_ITEM + M_ENGV, "ENGINE RUNS FROM", TFT_CYAN, "press: save  hold: back  turn: 0.1 V");
+  drawLines({ {String(v, 1) + " V", F_LARGE, TFT_GREENYELLOW, F_MID},
+              {"OFF BELOW " + String(v - ENGINE_HYST, 1) + " V", F_SMALL, TFT_LIGHTGREY},
+              {supply.fitted() ? "AUX1 NOW " + String(supply.volts(), 1) + " V" : (def ? String("= DEFAULT") : "DEFAULT " + String(ENGINE_ON_V, 1) + ": PRESS 1 S"), F_SMALL, C_LGREY} }, b.top, b.bot);
+  push();
+}
+// menu PRESETS, one preset: its scene and name, the value being set, the factory value; the tyre size in the corner
+void drawPresetEdit() {
+  const float def = settings.presetFactory(presetIdx);
+  const bool isDef = fabsf(presetEdit - def) < 0.005f;
+  const CardBox b = cardScreen(presetIdx, PRESETS[presetIdx].name, TFT_CYAN,
+                               settings.psi ? "press: save  hold: back  turn: 1 psi" : "press: save  hold: back  turn: 0.1", 0, portrait() ? "" : TYRES[settings.tyre].name);
+  drawLines({ {String(fmt(presetEdit)) + " " + unitName(), F_LARGE, TFT_GREENYELLOW, F_MID},
+              {isDef ? String("= DEFAULT") : String("DEFAULT ") + fmt(def) + ": PRESS 1 S", F_SMALL, TFT_LIGHTGREY},
+              {portrait() ? String("TYRE ") + TYRES[settings.tyre].name : String(""), F_SMALL, C_LGREY} }, b.top, b.bot);
+  push();
+}
+
+void drawCal() {
+  const int i = cal.index();
+  const bool live = cal.state() != CState::DONE && cal.state() != CState::FAILED;
+  const String t = live ? mmss(cal.totalMs()) : String("");
+  const String n = "CALIBRATE " + String(i + 1) + "/4";
+  const uint8_t icn = IC_ITEM + M_CAL;
+  switch (cal.state()) {
+    case CState::ZERO_WAIT: {
+      // the next press starts the compressor: same engine line and confirmation as LEARN INFLATE (ENGINE CONFIRM)
+      const CardBox b = cardScreen(icn, "CALIBRATE 1/4", TFT_WHITE,
+        calEngArm ? (portrait() ? "PRESS: CONFIRM  hold: abort" : "PRESS AGAIN: CONFIRM  hold: abort") : "press: next  hold: abort", calEngArm ? TFT_RED : C_LGREY, t);
+      drawLines({ {"hose open to air", F_TEXT, TFT_WHITE}, {engText(engine()), F_TEXT, engColor(engine())} }, b.top, b.bot);
+    } break;
+    case CState::PUMPING: {
+      const CardBox b = cardScreen(icn, n, TFT_WHITE, "press: abort", 0, t);
+      drawLines({ {"pumping to ~" + String(cal.points[i], 0), F_TEXT, TFT_WHITE}, {mmss(cal.phaseMs()), F_LARGE, TFT_ORANGE, F_MID} }, b.top, b.bot);
+    } break;
+    case CState::SETTLING: {
+      const uint32_t e = cal.phaseMs(), L = Calibration::SETTLE_TOTAL_MS;
+      const CardBox b = cardScreen(icn, n, TFT_WHITE, "press: abort", 0, t);
+      drawLines({ {"settling", F_TEXT, TFT_WHITE}, {String((e >= L ? 0 : L - e) / 1000.0f, 1), F_DIGIT, TFT_CYAN} }, b.top, b.bot);
+    } break;
+    case CState::ENTER: {
+      const CardBox b = cardScreen(icn, n, TFT_WHITE, "turn + press: next  hold: abort", 0, t);
+      drawLines({ {"gauge shows?", F_TEXT, TFT_WHITE}, {String(cal.entry(), 2), F_DIGIT, TFT_GREENYELLOW} }, b.top, b.bot);
+    } break;
+    case CState::DONE: {   // plain words: how wrong the sensor was, and how good the result is
+      const float pct = (settings.calA - 1.0f) * 100.0f;   // a > 1: sensor read low
+      const float z = -settings.calB;                       // b < 0: sensor read high at zero
+      const CardBox b = cardScreen(icn, "CALIBRATION SAVED", TFT_GREEN, "press: back");
+      drawLines({ {fabsf(pct) < 0.2f ? "Sensor slope: exact" : "Sensor reads " + String(fabsf(pct), 1) + "% " + (pct > 0 ? "low" : "high"), F_TEXT, TFT_WHITE, F_SMALL},
+                  {fabsf(z) < 0.01f ? "Zero: exact" : "Zero: " + String(fabsf(z), 2) + " bar " + (z > 0 ? "high" : "low"), F_TEXT, TFT_WHITE, F_SMALL},
+                  {"Accuracy +/-" + String(cal.fitErr(), 2) + " bar", F_TEXT, TFT_WHITE, F_SMALL} }, b.top, b.bot);
+    } break;
+    case CState::FAILED: {
+      const CardBox b = cardScreen(icn, "CALIBRATION FAILED", TFT_RED, "press: back");
+      drawLines({ {"old calibration kept", F_SMALL, TFT_LIGHTGREY} }, b.top, b.bot);
+    } break;
+    default: break;
+  }
+  push();
+}
+
+void drawOta() {
+  const CardBox b = cardScreen(IC_ITEM + M_UPDATE, "UPDATE MODE", TFT_CYAN, "hold: exit");
+  drawLines({ {"WiFi " OTA_SSID, F_TEXT, TFT_WHITE, F_SMALL},
+              {String("pass ") + settings.wifiPass, F_TEXT, TFT_WHITE, F_SMALL},
+              {"192.168.4.1  (log: /log)", F_SMALL, TFT_WHITE, &fonts::Font2},
+              {ota.progress() ? String(ota.progress() / 1024) + " kB received" : "", F_SMALL, TFT_LIGHTGREY} }, b.top, b.bot);
+  push();
+}
+
+// the learned values in the 16 px font, five lines; no hint card (any press goes back), so they have the room
+void drawVersion() {
+  const CardBox b = cardScreen(IC_ITEM + M_VERSION, "WRANGLER AIR " FW_VERSION, TFT_WHITE, "");
+  const Font f = &fonts::Font2;
+  drawLines({ {"off " + String(settings.offset, 2) + "  c " + String(settings.c, 1) + (settings.offAuto ? " AUTO" : " MAN") + "  max " + String(settings.offCap(), 2), f, TFT_LIGHTGREY},
+              {"rate " + String(settings.rate, 3) + "  top " + String(settings.kTop, 3) + "  bias " + String(settings.bias, 2), f, TFT_LIGHTGREY},
+              {"dev " + String(settings.dev, 2) + "  settle " + String(settings.settleLearn, 1) + "s  starts " + String(pump.starts()), f, TFT_LIGHTGREY},
+              {String(TYRES[settings.tyre].name) + "  air " + String(settings.airL(), 0) + " L", f, TFT_LIGHTGREY},
+              {String(settings.learned ? "learned" : "not learned yet") + (DEFLATE ? "  tauD " + String(settings.tauD, 0) + "s " + (settings.learnedD ? "learned" : "model") : String("")), f, TFT_LIGHTGREY} }, b.top, b.bot);
+  push();
+}
+
+void drawHours(bool confirm) {
+  const uint32_t svc = settings.cmpSec - settings.svcSec;
+  if (!confirm) {
+    const CardBox b = cardScreen(IC_ITEM + M_HOURS, "HOURS", TFT_CYAN, "press: back  hold: filters cleaned");
+    drawLines({ {String("compressor total ") + hmm(settings.cmpSec), F_TEXT, TFT_WHITE, F_SMALL},
+                {String("since cleaning ") + hmm(svc), F_TEXT, filtersDue() ? TFT_ORANGE : TFT_WHITE, F_SMALL},
+                {DEFLATE ? String("valve ") + hmm(settings.ventSec) : "", F_TEXT, TFT_WHITE, F_SMALL} }, b.top, b.bot);
+  } else {
+    const CardBox b = cardScreen(IC_ITEM + M_HOURS, "FILTERS CLEANED?", TFT_ORANGE, "hold 2 s: reset service  press: back");
+    drawLines({ {String("since service ") + hmm(svc), F_TEXT, TFT_WHITE, F_SMALL} }, b.top, b.bot);
+  }
+  push();
+}
+
+// pressure first, then the sensor's output voltage, the raw reading and the AUX1 supply; no hint card (any press: back)
+void drawSensor() {
+  const float vs = sensor.vG1() * DIVIDER;
+  const CardBox b = cardScreen(IC_ITEM + M_SENSOR, "PRESSURE SENSOR", TFT_CYAN, "");
+  drawLines({ {sensor.fault() ? String("OUT OF RANGE") : String(fmt(sensor.bar(settings.calA, settings.calB))) + " " + unitName(), F_MID, sensor.fault() ? TFT_RED : TFT_GREENYELLOW},
+              {"sensor output " + String(vs, 2) + " V", F_SMALL, TFT_WHITE, &fonts::Font2},
+              {"before calibration " + String(sensor.rawBar(), 2) + " bar", F_SMALL, C_LGREY, &fonts::Font2},
+              {supply.fitted() ? "AUX1 " + String(supply.volts(), 1) + " V" + (supply.engineOn() ? ", engine on" : ", engine off") : String("AUX1: no reading"), F_SMALL, C_LGREY, &fonts::Font2} }, b.top, b.bot);
+  push();
+}
+
+// menu WIFI PASSWORD: 8 characters, the one being changed underlined
+void drawWifiPass(const char* pass, int pos) {
+  const CardBox b = cardScreen(IC_ITEM + M_WIFIPASS, "WIFI PASSWORD", TFT_CYAN, "press: next  hold: back  turn: char", 0, String(pos + 1) + "/8");
+  const int y = (b.top + b.bot) / 2 - 4;
+  textAt(pass, W() / 2, y, F_MID, TFT_GREENYELLOW, middle_center);
+  canvas.setFont(F_MID);
+  const int tw = canvas.textWidth(pass), cw = max(1, (int)canvas.textWidth("A"));
+  dlFillRect((W() - tw) / 2 + pos * cw, y + 13, cw, 3, TFT_CYAN);
   push();
 }
 

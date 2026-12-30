@@ -6,7 +6,9 @@
 #pragma once
 #include <initializer_list>
 
-constexpr uint8_t IC_MENU = 9, IC_ITEM = 16, IC_GROUP = 64, IC_BACK = 80, IC_N = 96;
+constexpr uint8_t IC_MENU = 9, IC_ITEM = 16, IC_GROUP = 64, IC_BACK = 80, IC_SUB = 81, IC_N = 96;
+// 0.9.1: the cards of the lists inside the menu (LEARN TEST, OUTPUT TEST, BLUETOOTH)
+enum SubIcon : uint8_t { SI_LEARN_INF, SI_LEARN_DEF, SI_COMP, SI_VALVE, SI_BT_ON, SI_PAIR, SI_BIND, SI_FORGET, SI_N };
 // group index (GROUPS in the .ino): SETUP 0, SERVICE 1, CONNECT 2, SAFETY 3, PUMP TUNING 4, PRESETS 5
 inline uint16_t icKeys[IC_N];
 
@@ -48,6 +50,20 @@ inline void bowtie(float x0, float x1, float y, float h, uint16_t k) {   // valv
 inline void draw(uint8_t id) {
   if (id == IC_MENU) { col = AMBER; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) box(6 + i * 13, 6 + j * 13, 10, 10, 2.5f, col); return; }
   if (id == IC_BACK) { col = C(200, 200, 200); L({40, 24, 10, 24}); L({20, 14, 10, 24, 20, 34}); return; }
+  if (id >= IC_SUB && id < IC_SUB + SI_N) {
+    const uint16_t orange = C(255, 149, 0), sky = GCOL[1], blue = GCOL[2], red = GCOL[3];
+    switch (id - IC_SUB) {
+      case SI_LEARN_INF: col = orange; ring(24, 30, 13); L({24, 3, 24, 16}); L({17, 10, 24, 3, 31, 10}); break;   // tyre, air in
+      case SI_LEARN_DEF: col = sky;    ring(24, 30, 13); L({24, 3, 24, 16}); L({17, 9, 24, 16, 31, 9}); break;    // tyre, air out
+      case SI_COMP:      col = orange; box(6, 14, 36, 24, 5, col); box(10, 18, 28, 16, 3, CARD); bolt(4, 6, 0.75f, col); break;
+      case SI_VALVE:     col = sky;    L({4, 24, 12, 24}); L({36, 24, 44, 24}); bowtie(12, 36, 24, 10, col); L({24, 24, 24, 8}); L({16, 8, 32, 8}); break;
+      case SI_BT_ON:     col = blue;   L({15, 15, 33, 32, 24, 41, 24, 7, 33, 16, 15, 33}); break;                 // the Bluetooth rune
+      case SI_PAIR:      col = blue;   box(14, 4, 20, 40, 4, col); box(17, 9, 14, 27, 2, CARD); disc(24, 40, 1.8f, CARD); break;   // a phone
+      case SI_BIND:      col = blue;   box(14, 4, 20, 40, 5, col); box(17, 8, 14, 12, 2, CARD); disc(24, 32, 7, CARD); disc(24, 32, 4.5f, col); break;   // the remote
+      case SI_FORGET:    col = red;    L({8, 12, 40, 12}); L({19, 12, 19, 7, 29, 7, 29, 12}); L({13, 17, 16, 41, 32, 41, 35, 17}); L({21, 21, 21, 35}); L({27, 21, 27, 35}); break;   // a bin
+    }
+    return;
+  }
   if (id >= IC_GROUP && id < IC_GROUP + 6) {
     const int g = id - IC_GROUP; col = GCOL[g];
     switch (g) {
@@ -146,12 +162,17 @@ inline uint8_t entryIcon(int e) {
 
 // build the pool: the presets at 104 px (their own drawing, ui_draw.h), the menu pictures at 48. Draws on the canvas
 // while it records; the canvas is cleared after.
+static_assert(IC_ITEM + M_COUNT <= IC_GROUP, "menu entry icons run into the group icons");
 inline void iconsBuild() {
   const bool on = dl::on; dl::on = true;
   for (int p = 0; p < N_PRESETS && p < 8; p++) { drawPresetIcon(p, 0, 0, 104); icKeys[p] = dl::poolAdd(104, 64); }
   auto one = [](uint8_t id) { dl::icBegin(0, 0); icons::draw(id); dl::icEnd(); icKeys[id] = dl::poolAdd(48, 48); };
   one(IC_MENU); one(IC_BACK);
   for (int g = 0; g < 6; g++) one(IC_GROUP + g);
-  for (int m = 0; m <= M_RUNCHK; m++) if (m < M_P0 || m > M_P7) one(IC_ITEM + m);
+  for (int m = 0; m < M_COUNT; m++) if (m < M_P0 || m > M_P7) one(IC_ITEM + m);   // 0.9.1: every entry (SOUND.. had none)
+  for (int k = 0; k < SI_N; k++) one(IC_SUB + k);
+#if BENCH_USB
+  Serial.printf("# icons: %d of %d, strokes %d of %d\n", dl::nPic, dl::POOL_IC, dl::poolN, dl::POOL_N);
+#endif
   canvas.fillSprite(TFT_BLACK); dl::nCur = 0; dl::on = on;
 }

@@ -79,7 +79,7 @@ int btPos = 0; uint32_t btForgetArm = 0;   // menu BLUETOOTH
 Screen screen = Screen::MAIN;
 int menuPos = 0;
 enum MenuItem { M_CAL, M_LEARN, M_SENSOR, M_OUTPUT, M_DEMO, M_UNITS, M_TYRE, M_OFFSET, M_OFFMAX, M_SETTLE, M_VALVE, M_VSTUCK, M_PSTUCK, M_VCHECK, M_VTRIM, M_ECONF, M_WDOG, M_SCREEN, M_RESET, M_UPDATE, M_WIFIPASS, M_BT, M_VERSION, M_HOURS, M_EXIT,
-  M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET, M_ENGV, M_HOSECHK, M_RUNCHK, M_SOUND, M_RSOUND, M_ROFF };   // 0.9.1: SOUND, REMOTE SOUND, REMOTE OFF   // 0.8.3: HOSE CHECK, RUN CHECK   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
+  M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET, M_ENGV, M_HOSECHK, M_RUNCHK, M_SOUND, M_RSOUND, M_ROFF, M_COUNT };   // 0.9.1: SOUND, REMOTE SOUND, REMOTE OFF   // 0.8.3: HOSE CHECK, RUN CHECK   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
 // 0.7.2, owner: names that explain themselves (labels only, NVS keys unchanged); same order as MenuItem
 const char* const MENU[] = {"CALIBRATE GAUGE", "LEARN TEST", "SENSOR LIVE", "OUTPUT TEST", "DEMO MODE", "UNITS", "TYRE",
   "FLOW OFFSET", "OFFSET LIMIT", "SETTLE TIME", "VALVE FITTED", "STUCK VALVE ALARM", "STUCK PUMP ALARM", "READ AUX1 VOLTS",
@@ -156,11 +156,13 @@ void carRender();   // ui_carousel.h
 bool carTake();
 void push() {
   if (g_demo || g_fakeV >= 0) {   // DEMO: virtual tyres; FAKE: a pressure typed over USB
+    // 0.9.1, owner: small, in the very corner, so it covers no title (the 17 px Font2 tag hid "PRESSURE SENSOR" and the
+    // BT counts). The 8 px font on a magenta tab above the cards' rounded corner.
     const char* tag = g_demo ? "DEMO" : "FAKE";
-    canvas.setFont(&fonts::Font2); canvas.setTextDatum(top_right);
+    canvas.setFont(&fonts::Font0); canvas.setTextDatum(top_center);
     const int w = canvas.textWidth(tag) + 6;
-    dlFillRect(canvas.width() - w - 1, 0, w + 1, 17, TFT_MAGENTA);
-    canvas.setTextColor(TFT_WHITE); dlString(tag, canvas.width() - 4, 1);
+    dlFillRRect(canvas.width() - w, 0, w, 10, 3, TFT_MAGENTA);
+    canvas.setTextColor(TFT_WHITE); dlString(tag, canvas.width() - w / 2, 1);
   }
   if (screen == Screen::MAIN && ble::connected()) {   // a phone is connected: small blue BT mark, top left
     dlFillRRect(0, 0, 17, 11, 2, TFT_BLUE);
@@ -942,7 +944,7 @@ void loop() {
 
     case Screen::LEARN_MSG:
       if (b == input::Btn::SHORT || b == input::Btn::LONG) screen = Screen::LEARN_PICK;
-      else { dlClear(TFT_BLACK); drawLines({ {learnMsg, F_TEXT, TFT_ORANGE} }, 0, H() - 18); drawHint("press: back"); push(); }
+      else drawLearnMsg(learnMsg);
       break;
 
     case Screen::CAL:
@@ -1043,21 +1045,7 @@ void loop() {
         }
       }
       if (b == input::Btn::LONG) screen = Screen::MENU;
-      if (screen == Screen::WIFI_PASS) {
-        dlClear(TFT_BLACK);
-        char posBuf[16];
-        snprintf(posBuf, sizeof posBuf, "char %d/8", wifiPassPos + 1);
-        drawLines({ {"WIFI PASSWORD", F_TEXT, TFT_CYAN},
-                    {String(wifiPassEdit), F_MID, TFT_GREENYELLOW},
-                    {posBuf, F_SMALL, TFT_LIGHTGREY} }, 0, H() - 18);
-        canvas.setFont(F_MID);
-        const int tw = canvas.textWidth(wifiPassEdit);
-        const int cw = max(1, (int)canvas.textWidth("A"));
-        const int x0 = (W() - tw) / 2;
-        dlFillRect(x0 + wifiPassPos * cw, 72, cw, 3, TFT_CYAN);
-        drawHint("press: next  hold: back  turn: char");
-        push();
-      }
+      if (screen == Screen::WIFI_PASS) drawWifiPass(wifiPassEdit, wifiPassPos);
     } break;
 
     case Screen::SENSOR:
