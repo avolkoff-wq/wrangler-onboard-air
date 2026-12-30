@@ -68,7 +68,6 @@ class MainActivity : Activity(), Ble.Listener {
             background = GradientDrawable().apply { cornerRadius = 20 * dp; setColor(0xFF1C1C1E.toInt()) }
             addView(dot, LinearLayout.LayoutParams((8 * dp).toInt(), (8 * dp).toInt()).apply { marginEnd = (8 * dp).toInt() })
             addView(status)
-            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, UpdatesActivity::class.java)) }   // 1.1.0: Versions and updates
         }
         val stage = FrameLayout(this).apply {
             addView(home, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -77,7 +76,18 @@ class MainActivity : Activity(), Ble.Listener {
         }
         val left = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(pillView, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.START; topMargin = (8 * dp).toInt(); marginStart = (28 * dp).toInt() })   // where the card's capsule sits
+            // 1.1.0, owner: the version in the top right corner; a tap opens Versions (check, download, update all three)
+            val version = TextView(this@MainActivity).apply {
+                text = packageManager.getPackageInfo(packageName, 0).versionName; textSize = 13f; setTextColor(0xFFAEAEB2.toInt())
+                setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
+                background = GradientDrawable().apply { cornerRadius = 20 * dp; setColor(0xFF1C1C1E.toInt()) }
+                setOnClickListener { startActivity(android.content.Intent(this@MainActivity, UpdatesActivity::class.java)) }
+            }
+            val top = FrameLayout(this@MainActivity).apply {
+                addView(pillView, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL))
+                addView(version, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL))
+            }
+            addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = (8 * dp).toInt(); marginStart = (28 * dp).toInt(); marginEnd = (12 * dp).toInt() })   // the pill where the card's capsule sits
             addView(stage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }
         val root = LinearLayout(this).apply {
