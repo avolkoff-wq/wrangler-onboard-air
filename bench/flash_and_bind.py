@@ -56,25 +56,39 @@ def mac(port): return next(l.split()[-1] for l in esptool(port, "read-mac").spli
 def ui(d):
     t = d.cmd("ui", 0.3).splitlines()
     a = [l for l in t if l.startswith("UI,")][-1].split(","); b = [l for l in t if l.startswith("UI2,")]
-    return dict(scr=int(a[2]), pos=int(a[3]), menu=int(b[-1].split(",")[1]) if b else 0)
+    b = b[-1].split(",") if b else ["", "0", "-1"]
+    return dict(scr=int(a[2]), pos=int(a[3]), menu=int(b[1]), grp=int(b[2]))
+
+def to_pos(d, target):   # step until the menu cursor is there, checking each step
+    for _ in range(30):
+        x = ui(d)
+        if x["pos"] == target: return
+        d.cmd("right" if x["pos"] < target else "left", 0.25)
+    sys.exit(f"cannot reach menu position {target}: {ui(d)}")
 
 def home(d):
     for _ in range(6):
         if ui(d)["scr"] == 0: return
         d.cmd("hold", 0.6)
 
-def menu_entry(d, group, item):   # from the main screen: the MENU card, then a group of the top level, then an entry
+def menu_entry(d, group, item):   # from the main screen: the MENU card, the top level, a group, an entry; checked at each step
+    # 30.12, bench: the menu reopens where it was left (inside a group), and blind steps pressed BT ON. Every step is
+    # read back from `ui` (screen, group, position) before the next one; anything unexpected stops the script.
     home(d)
     for _ in range(14):
         if ui(d)["menu"]: break
-        d.cmd("right", 0.12)
-    d.cmd("press", 0.7)
-    for _ in range(group): d.cmd("right", 0.08)
-    d.cmd("press", 0.7)
-    for _ in range(item): d.cmd("right", 0.08)
-    d.cmd("press", 0.8)
+        d.cmd("right", 0.15)
+    d.cmd("press", 0.9); x = ui(d)
+    if x["scr"] != 1: sys.exit(f"the menu did not open: {x}")
+    if x["grp"] != -1:                     # inside a group: its last card is BACK
+        for _ in range(15): d.cmd("right", 0.2)
+        d.cmd("press", 0.9); x = ui(d)
+        if x["grp"] != -1: sys.exit(f"not on the top level: {x}")
+    to_pos(d, group); d.cmd("press", 0.9)
+    if ui(d)["grp"] < 0: sys.exit(f"group {group} did not open: {ui(d)}")
+    to_pos(d, item); d.cmd("press", 0.9)
 
-def remote_status(r):
+def remote_status(r):   # link= is the remote's state number: 0 searching, 1 connecting, 2 linked
     t = r.cmd("status", 0.4)
     line = next((l for l in t.splitlines() if l.startswith("# REMOTE")), "")
     return dict(kv.split("=", 1) for kv in line[2:].split() if "=" in kv), line
@@ -108,7 +122,7 @@ def main():
     bt = next((l for l in d.cmd("status", 0.6).splitlines() if l.startswith("# BT")), "")
     say("main", bt)
     st, line = remote_status(rr)
-    if st.get("bound") == "1" and st.get("link") == "1":
+    if st.get("bound") == "1" and st.get("link") == "2":
         say("already bound and linked:", line)
     else:
         menu_entry(d, 4, 0)                       # CONNECT > BLUETOOTH
@@ -119,10 +133,10 @@ def main():
         t0 = time.time()
         while time.time() - t0 < 70:
             st, line = remote_status(rr)
-            if st.get("bound") == "1" and st.get("link") == "1": break
+            if st.get("bound") == "1" and st.get("link") == "2": break
             time.sleep(2)
         say("remote:", line)
-        if not (st.get("bound") == "1" and st.get("link") == "1"): sys.exit("the remote did not bind: see its screen and the main unit's log")
+        if not (st.get("bound") == "1" and st.get("link") == "2"): sys.exit("the remote did not bind: see its screen and the main unit's log")
         home(d)
     say("main", next((l for l in d.cmd("status", 0.6).splitlines() if l.startswith("# BT")), ""))
 
