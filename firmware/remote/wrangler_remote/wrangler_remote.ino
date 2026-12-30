@@ -124,6 +124,9 @@ constexpr int LM_N = lmenu::N;   // FLIP SCREEN, SOUND, AUTO OFF, FORGET MAIN UN
 uint32_t offLeftMs() {            // ms until the automatic off; 0 = none pending
   const uint32_t now = millis();
   if (rlink::linked()) return 0;                                   // 0.2.1, owner: never by itself while linked
+  // 0.2.1, bench 30.12: on this DinMeter the USB does not keep the chip up once HOLD is low, so an automatic off on a
+  // computer dropped the remote off the USB in the middle of the work. A computer on the USB (the CDC port open): never.
+  if (Serial) return 0;
   const uint32_t since = now - max(lastActive, rlink::lostAt), limit = OFF_MINUTES[offIdx] * 60000UL;
   return since >= limit ? 1 : limit - since;
 }
