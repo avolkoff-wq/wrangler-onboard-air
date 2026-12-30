@@ -9,7 +9,7 @@ What it checks:
   3. STATE bytes: the remote and the app read no byte the main unit does not write
   4. copied code: the PURGE picture (ui_draw.h / render.h) and the card places (ui_carousel.h car::slot / lmenu.h slot)
   5. menu pictures: every menu entry of the main unit has a picture in the app (MenuIcons.kt)
-  6. versions: docs/links.md names the versions in the code (firmware, remote, app)
+  6. versions: the remote carries the main firmware's number; docs/links.md names the versions in the code
 """
 import re, sys, pathlib
 
@@ -115,6 +115,7 @@ for l in labels:
 fw = re.search(r'#define FW_VERSION "([^"]+)"', read(MAIN / "config.h")).group(1)
 rf = re.search(r'#define RFW_VERSION "([^"]+)"', read(REMOTE / "rconfig.h")).group(1)
 av = re.search(r'versionName = "([^"]+)"', read("android/app/build.gradle.kts")).group(1)
+if rf != fw: fail(f"versions: the remote ({rf}, rconfig.h RFW_VERSION) must carry the main firmware's number ({fw}, config.h FW_VERSION)")
 links = read("docs/links.md")
 cur = re.search(r"Current set: firmware (\S+), remote (\S+), app (\S+)", links)
 if not cur or cur.groups() != (fw, rf, av):

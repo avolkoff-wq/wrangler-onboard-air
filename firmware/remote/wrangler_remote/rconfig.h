@@ -4,7 +4,9 @@
 #pragma once
 #include <Arduino.h>
 
-#define RFW_VERSION "0.2.1"
+// owner 30.12: the remote carries the main firmware's version number (was 0.2.1 = 0.9.1); they go up together,
+// tools/check_links.py refuses a commit where they differ
+#define RFW_VERSION "0.9.1"
 
 // ---------- pins (M5Stack DinMeter, StampS3), as the main unit ----------
 constexpr int PIN_ENC_A = 41;
