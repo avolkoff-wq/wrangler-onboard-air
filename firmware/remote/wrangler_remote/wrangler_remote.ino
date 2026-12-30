@@ -1,6 +1,6 @@
 // Wrangler Air REMOTE (rconfig.h): the main unit's screen and knob on a second DinMeter, on its battery.
 //   power on   hold the knob about a second (bar "HOLD: SWITCH ON"); a short press in a pocket switches it off again
-//   power off  hold the knob 5 s: at 2 s the bar says "RELEASE: MENU", keep holding and the red bar runs to "OFF"
+//   power off  hold the knob 3 s: at 2 s the bar says "RELEASE: MENU", keep holding and the red bar runs to "OFF"
 //   by itself  no main unit for 2 min, or linked and nothing touched for 3 min with no run on
 // USB (115200): id, status, flip, sound, forget, off. `id` answers "REMOTE", so the two DinMeters on one computer are told apart.
 #include <M5Unified.h>
@@ -140,7 +140,7 @@ void drawWait() {
                  rlink::st == rlink::St::CONNECTING ? Wait::CONNECTING : rlink::why == rlink::Why::LOST ? Wait::LOST : Wait::SEARCHING;
   const uint32_t left = offLeftMs();
   const bool warn = left && left <= OFF_WARN_MS;
-  lmenu::waitScreen(wide, w, warn ? String("OFF IN ") + String((left + 999) / 1000) + " S" : String("PRESS: MENU   HOLD 5 S: OFF"), warn, millis());
+  lmenu::waitScreen(wide, w, warn ? String("OFF IN ") + String((left + 999) / 1000) + " S" : String("PRESS: MENU   HOLD 3 S: OFF"), warn, millis());
 }
 
 void draw() {

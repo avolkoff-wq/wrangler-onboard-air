@@ -82,7 +82,7 @@ inline bool parseState(const uint8_t* b, size_t len, State& s) {
 // not at 2 s as on the main unit: at 2 s the remote can not know yet which of the two the finger means.
 // While a run is on (immediate = true) the press itself is sent as SHORT at once: any press stops a run, and the
 // rest of that press is ignored. On the PURGE position (purge = true) the button is the valve and gives no events here.
-constexpr uint32_t DEBOUNCE_MS = 30, SHORT_MAX_MS = 500, LONG_MS = 2000, OFF_MS = 5000, BAR_SHOW_MS = 300;
+constexpr uint32_t DEBOUNCE_MS = 30, SHORT_MAX_MS = 500, LONG_MS = 2000, OFF_MS = 3000, BAR_SHOW_MS = 300;   // OFF 3 s: owner 30.12, 5 s was too long
 enum class Ev : uint8_t { NONE, SHORT, MID, LONG, OFF };
 struct Button {
   bool down = false, eaten = false; uint32_t t0 = 0;

@@ -124,8 +124,8 @@ int main() {
   CHECK(press(200, false, false) == std::vector<Ev>{Ev::SHORT});
   CHECK(press(1200, false, false) == std::vector<Ev>{Ev::MID});
   CHECK(press(2500, false, false) == std::vector<Ev>{Ev::LONG});                   // menu, on the release
-  CHECK(press(4900, false, false) == std::vector<Ev>{Ev::LONG});
-  CHECK(press(5200, false, false) == std::vector<Ev>{Ev::OFF});                    // power off, and nothing sent after it
+  CHECK(press(2900, false, false) == std::vector<Ev>{Ev::LONG});
+  CHECK(press(3200, false, false) == std::vector<Ev>{Ev::OFF});                    // power off, and nothing sent after it
   CHECK(press(9000, false, false) == std::vector<Ev>{Ev::OFF});
   CHECK(press(200, true, false) == std::vector<Ev>{Ev::SHORT});                    // a run is on: stop at the press
   CHECK(press(6000, true, false) == std::vector<Ev>{Ev::SHORT});                   // ... and no power off from that hold
@@ -134,7 +134,7 @@ int main() {
     for (; t < 500; t += 5) if (b.update(true, t, true, false) == Ev::SHORT) at.push_back(t);
     CHECK(at.size() == 1 && at[0] <= 40); }
   { proto::Button b; b.update(true, 0, false, false); CHECK(b.held(1500) == 1500); b.update(true, 5000, false, false); CHECK(b.held(5100) == 0); }
-  printf("  [%s] button: short, medium, menu on release, power off at 5 s, stop at once in a run, PURGE\n", fails ? "FAIL" : "ok");
+  printf("  [%s] button: short, medium, menu on release, power off at 3 s, stop at once in a run, PURGE\n", fails ? "FAIL" : "ok");
 
 
   // ---------- 0.9.0: card tags, glide class and pooled icons, main encoder -> remote parser -> Tweener ----------
