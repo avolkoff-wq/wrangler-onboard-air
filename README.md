@@ -23,23 +23,32 @@ hardware/
   remote_case/ корпус пульта: две половины, магниты сзади и сбоку
 firmware/      прошивка DinMeter, настольный тест (готовый bin: в Releases)
   remote/      прошивка пульта: второй DinMeter на батарейке
+  common/      общий код основного и пульта (карусели)
 android/       приложение для телефона (готовый APK: в Releases)
 ui/            макеты экранов, заставка, силуэт Jeep, видео-демо
 bench/         стенд: приложение в Chrome, скрипты по USB и BLE, логи
+tools/         check_links.py: сходятся ли основной, пульт и приложение
 archive/       старые варианты, только для истории
 ```
 
 | Папка | Главный файл |
 |---|---|
-| [docs/](docs) | [decisions.md](docs/decisions.md), [bom.md](docs/bom.md), [pinout.md](docs/pinout.md), [bench_test.md](docs/bench_test.md) |
+| [docs/](docs) | [decisions.md](docs/decisions.md), [links.md](docs/links.md) (три программы и их связи), [bom.md](docs/bom.md), [pinout.md](docs/pinout.md), [bench_test.md](docs/bench_test.md) |
 | [hardware/electrical/](hardware/electrical) | [power_schematic_m5_modules.png](hardware/electrical/power_schematic_m5_modules.png) (как собрано, на модулях M5), [power_schematic_def.png](hardware/electrical/power_schematic_def.png) (вариант с платой реле), [connectors_pinout.png](hardware/electrical/connectors_pinout.png) |
 | [hardware/relay_board/](hardware/relay_board) | [README.md](hardware/relay_board/README.md), [relay_board_layout.png](hardware/relay_board/relay_board_layout.png) |
 | [hardware/enclosure/](hardware/enclosure) | [box_cust_def.png](hardware/enclosure/box_cust_def.png) (печатная 60 × 100 × 36, будет перерисована под покупную 100 × 68 × 50) |
 | [hardware/mounts/apillar/](hardware/mounts/apillar) | [apillar_wedge.stl](hardware/mounts/apillar/apillar_wedge.stl) |
 | [firmware/](firmware) | [README.md](firmware/README.md), [wrangler_air.bin](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/wrangler_air.bin) (последний релиз) |
-| [firmware/remote/](firmware/remote) | [README.md](firmware/remote/README.md): пульт, привязка, питание |
+| [firmware/remote/](firmware/remote) | [README.md](firmware/remote/README.md): пульт, привязка, питание; [wrangler_remote.bin](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/wrangler_remote.bin) (с релиза 0.9.1) |
 | [hardware/remote_case/](hardware/remote_case) | [README.md](hardware/remote_case/README.md), [remote_case_views.png](hardware/remote_case/remote_case_views.png) |
 | [android/](android) | [WranglerAir.apk](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/WranglerAir.apk) (последний релиз) |
 | [ui/](ui) | [screens/storyboard.html](ui/screens/storyboard.html), [screens/menu.png](ui/screens/menu.png) |
 | [bench/](bench) | [bench_app.html](bench/bench_app.html), [logs/](bench/logs) |
 | [archive/](archive) | только для истории; скрипты оттуда не запускаются, они ссылаются на старые пути |
+
+## Работа с репозиторием
+
+- Основной блок, пульт и приложение связаны протоколом и копиями кода: перед правкой одного смотри [docs/links.md](docs/links.md).
+- Один раз после клонирования включить проверку перед коммитом: `git config core.hooksPath .githooks`.
+  На GitHub та же проверка и настольные тесты идут при каждом push (вкладка Actions).
+- Готовые bin и APK только в Releases, в репозиторий не кладутся ([AGENTS.md](AGENTS.md)).
