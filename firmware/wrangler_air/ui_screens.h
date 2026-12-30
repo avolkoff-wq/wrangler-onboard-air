@@ -61,6 +61,7 @@ float omxVal(int i);
 int setIdx();
 Mode learnItem(int i);
 void push();
+void drawCarousel();
 
 // timing constants used by idle / hold UI (kept here so screens compile standalone of .ino order)
 #ifndef UI_ARM_MS
@@ -280,7 +281,7 @@ void drawPurge() {
 
 void drawMain() {
   const PState st = pump.state();
-  if (st == PState::IDLE) { if (purgeSel) drawPurge(); else drawIdle(false); return; }
+  if (st == PState::IDLE) { drawCarousel(); return; }   // 0.9.0: the modes as a carousel (ui_carousel.h)
   if (st == PState::ERROR) { drawError(); return; }
   const bool test = pump.testMode() != Mode::NONE;
   if (test && st == PState::DONE) { drawLearnResult(); return; }

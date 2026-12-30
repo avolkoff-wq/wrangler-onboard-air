@@ -155,7 +155,7 @@ void drawWait() {
 void draw() {
   const uint32_t now = millis();
   if (rlink::linked() && haveFrame) {
-    missingIcon = render::drawFrame(frame, mst.purgeSel && mst.screen == 0, mst.purgeOpen);
+    missingIcon = render::drawFrame(frame, mst.purgeSel && mst.screen == 0, mst.purgeOpen, now);
     if (now - frameAt > STALE_MS) render::textAt("NO DATA", W() / 2, 2, &fonts::Font2, TFT_RED, top_center);
     const uint32_t left = offLeftMs();
     if (left && left <= OFF_WARN_MS) {
@@ -238,6 +238,7 @@ void loop() {
     if (rlink::takeIcon(render::scratchIcon)) { render::keepIcon(render::scratchIcon); dirty = true; }
     if (rlink::takeFrame(frame)) {
       haveFrame = true; frameAt = now; dirty = true;
+      render::tw.frame(frame, now);   // 0.9.0: cards whose rest place moved start gliding
       const bool w = frame.w >= frame.h;
       if (w != wide) { wide = w; applyRotation(); }
     }
@@ -295,9 +296,10 @@ void loop() {
   if (offLeftMs() == 1) powerOff(rlink::linked() ? "idle" : "no main unit");
 
   // ---------- screen ----------
-  const bool anim = (!btnBlock && btn.held(now) >= proto::BAR_SHOW_MS) || (linked && mst.purgeSel && mst.purgeOpen);
+  const bool anim = (!btnBlock && btn.held(now) >= proto::BAR_SHOW_MS) || (linked && mst.purgeSel && mst.purgeOpen) ||
+                    (linked && haveFrame && render::tw.busy(now));   // 0.9.0: cards gliding
   const uint32_t left = offLeftMs();
-  const uint32_t every = anim ? 33 : (!linked || (left && left <= OFF_WARN_MS) || (haveFrame && now - frameAt > STALE_MS)) ? 250 : 0;
+  const uint32_t every = anim ? 16 : (!linked || (left && left <= OFF_WARN_MS) || (haveFrame && now - frameAt > STALE_MS)) ? 250 : 0;
   if (dirty || (every && now - lastDraw >= every)) { draw(); dirty = false; lastDraw = now; }
   delay(2);
 }

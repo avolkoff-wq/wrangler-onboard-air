@@ -4,6 +4,7 @@
 #include <M5Unified.h>
 #include "rconfig.h"
 #include "proto.h"
+#include "../../common/fx_draw.h"
 #include "../../wrangler_air/suv_bitmap.h"   // the one SUV mask, shared with the main firmware
 
 extern M5Canvas canvas;
@@ -22,20 +23,24 @@ inline int W() { return canvas.width(); }
 inline int H() { return canvas.height(); }
 inline uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) { return canvas.color565(r, g, b); }
 
-// ---------- icons: the last few the main unit sent, by key ----------
-constexpr int ICONS = 6;
-inline proto::Icon icons[ICONS]; inline uint8_t iconAt = 0;
+// ---------- icons the main unit sent, by key (0.9.0: a pool for the carousel pictures, about 50 icons) ----------
+struct IconEnt { uint16_t key; uint8_t refW; uint16_t off, n; };
+constexpr int ICON_ENTS = 80, ICON_POOL = 3200;
+inline proto::IItem iconPool[ICON_POOL]; inline int iconPoolN = 0;
+inline IconEnt icons[ICON_ENTS]; inline int nIcons = 0;
 inline proto::Icon scratchIcon;
+inline void forgetIcons() { nIcons = 0; iconPoolN = 0; }
 inline void keepIcon(const proto::Icon& ic) {
-  for (auto& k : icons) if (k.key == ic.key) { k = ic; return; }
-  icons[iconAt++ % ICONS] = ic;
+  for (int i = 0; i < nIcons; i++) if (icons[i].key == ic.key) return;
+  if (nIcons >= ICON_ENTS || iconPoolN + ic.n > ICON_POOL) forgetIcons();   // full: start again, a missing one is asked for (INPUT 9)
+  icons[nIcons++] = {ic.key, ic.refW, (uint16_t)iconPoolN, (uint16_t)ic.n};
+  memcpy(iconPool + iconPoolN, ic.it, sizeof(proto::IItem) * ic.n); iconPoolN += ic.n;
 }
-inline const proto::Icon* findIcon(uint16_t key) {
+inline const IconEnt* findIcon(uint16_t key) {
   if (!key) return nullptr;
-  for (auto& k : icons) if (k.key == key) return &k;
+  for (int i = 0; i < nIcons; i++) if (icons[i].key == key) return &icons[i];
   return nullptr;
 }
-inline void forgetIcons() { for (auto& k : icons) k.key = 0; }
 
 inline M5Canvas suvSpr(&canvas);
 inline void drawSuv(float x, float y, float s, float ang, uint16_t col) {
@@ -50,39 +55,6 @@ inline void drawSuv(float x, float y, float s, float ang, uint16_t col) {
   const float z = 40.0f * s / SUV_BMP_W;                                  // ui_draw.h SUV_LEN
   suvSpr.pushRotateZoomWithAA(&canvas, x, y, ang, z, z, 0);
 }
-// the strokes are in 1/8 px from the top left of the icon box
-inline void drawIcon(const proto::Icon& ic, int ox, int oy) {
-  auto X = [&](int16_t v) { return ox + v / 8.0f; };
-  auto Y = [&](int16_t v) { return oy + v / 8.0f; };
-  for (int i = 0; i < ic.n; i++) {
-    const proto::IItem& it = ic.it[i];
-    switch (it.k) {
-      case proto::I_LINE:
-        if (it.e <= 1) canvas.drawLine(lroundf(X(it.a)), lroundf(Y(it.b)), lroundf(X(it.c)), lroundf(Y(it.d)), it.col);
-        else canvas.drawWideLine(lroundf(X(it.a)), lroundf(Y(it.b)), lroundf(X(it.c)), lroundf(Y(it.d)), it.e / 2.0f, it.col);
-        break;
-      case proto::I_TRI:
-        canvas.fillTriangle(lroundf(X(it.a)), lroundf(Y(it.b)), lroundf(X(it.c)), lroundf(Y(it.d)), lroundf(X(it.f)), lroundf(Y(it.g)), it.col);
-        break;
-      case proto::I_CIRCLE: canvas.fillCircle(lroundf(X(it.a)), lroundf(Y(it.b)), max(1L, lroundf(it.c / 8.0f)), it.col); break;
-      case proto::I_RING:
-        for (int k = 0; k < max(1, (int)it.e); k++) canvas.drawCircle(lroundf(X(it.a)), lroundf(Y(it.b)), lroundf(it.c / 8.0f) - k, it.col);
-        break;
-      case proto::I_RECT: {
-        const int a = lroundf(X(it.a)), b = lroundf(Y(it.b));
-        canvas.fillRect(a, b, lroundf(X(it.c)) - a + 1, lroundf(Y(it.d)) - b + 1, it.col);
-        break;
-      }
-      case proto::I_RRECT: {
-        const int a = lroundf(X(it.a)), b = lroundf(Y(it.b));
-        canvas.fillRoundRect(a, b, lroundf(X(it.c)) - a + 1, lroundf(Y(it.d)) - b + 1, lroundf(it.f / 8.0f), it.col);
-        break;
-      }
-      case proto::I_SUV: drawSuv(X(it.a), Y(it.b), it.c / 256.0f, it.d / 100.0f, it.col); break;
-    }
-  }
-}
-
 // PURGE picture: the main unit does not record it for the link (a moving icon would be a new blob every pass), the phone
 // has its own. This is the main unit's drawPurgeIcon (ui_draw.h), so the remote shows the same tyre.
 inline void drawPurgeIcon(float ox, float oy, float w, bool open, uint16_t bg) {
@@ -121,33 +93,23 @@ inline void drawPurgeIcon(float ox, float oy, float w, bool open, uint16_t bg) {
   }
 }
 
-// one frame on the canvas. Returns the key of an icon the frame names and the remote does not hold (0 = all there).
-inline uint16_t drawFrame(const proto::Frame& f, bool purgeSel, bool purgeOpen) {
-  uint16_t missing = 0;
-  canvas.fillSprite(f.bg);
-  for (int i = 0; i < f.n; i++) {
-    const proto::Item& it = f.it[i];
-    switch (it.kind) {
-      case proto::TEXT:
-        canvas.setFont(font(it.aux)); canvas.setTextColor(it.col); canvas.setTextDatum((textdatum_t)it.datum);
-        canvas.drawString(it.t, it.x, it.y);
-        break;
-      case proto::FILL_RECT:   canvas.fillRect(it.x, it.y, it.w, it.h, it.col); break;
-      case proto::FILL_RRECT:  canvas.fillRoundRect(it.x, it.y, it.w, it.h, it.aux, it.col); break;
-      case proto::DRAW_RECT:   canvas.drawRect(it.x, it.y, it.w, it.h, it.col); break;
-      case proto::FILL_CIRCLE: canvas.fillCircle(it.x, it.y, it.w, it.col); break;
-      case proto::ARROW:
-        if (it.aux == 0) canvas.fillTriangle(it.x, it.y + it.h, it.x + it.w, it.y + it.h, it.x + it.w / 2, it.y, it.col);
-        else             canvas.fillTriangle(it.x, it.y, it.x + it.w, it.y, it.x + it.w / 2, it.y + it.h, it.col);
-        break;
-      case proto::ICON: {
-        const proto::Icon* ic = findIcon(it.col);                       // the colour field carries the icon key
-        if (ic) drawIcon(*ic, it.x, it.y); else if (it.col) missing = it.col;
-        break;
-      }
-    }
-  }
-  if (purgeSel) drawPurgeIcon(6, 4, H() > W() ? 123 : 104, purgeOpen, f.bg);   // ui_screens.h drawPurge
+// one frame on the canvas, the cards where the glide has them now (../../common/fx_draw.h, the same code as the main
+// unit's carousels). Returns the key of an icon the frame names and the remote does not hold (0 = all there).
+// purgeSel: a main unit before 0.9.0 does not put the PURGE tyre in its frame, the remote draws it at the old place.
+inline fx::Tweener tw;
+inline uint16_t drawFrame(const proto::Frame& f, bool purgeSel, bool purgeOpen, uint32_t now) {
+  bool tags = false, purgeCard = false;
+  for (int i = 0; i < f.n; i++) { if (f.it[i].tag) tags = true; if (f.it[i].kind == proto::ICON && f.it[i].aux == fx::ICON_PURGE) purgeCard = true; }
+  auto suv = [](float x, float y, float s, float ang, uint16_t col) { drawSuv(x, y, s, ang, col); };
+  const uint16_t missing = fx::render(canvas, f, tw, now, [&](const fx::Item& it, float x, float y, float w, float h) {
+    (void)h;
+    if (it.aux == fx::ICON_PURGE) { drawPurgeIcon(x, y, w, it.col & 1, f.bg); return true; }
+    const IconEnt* e = findIcon(it.col);
+    if (!e) return false;
+    fx::strokes(canvas, iconPool + e->off, e->n, x, y, e->refW ? w / e->refW : 1.0f, suv);
+    return true;
+  });
+  if (purgeSel && !tags && !purgeCard) drawPurgeIcon(6, 4, H() > W() ? 123 : 104, purgeOpen, f.bg);   // ui_screens.h drawPurge, before 0.9.0
   return missing;
 }
 

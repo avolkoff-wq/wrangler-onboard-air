@@ -2,10 +2,12 @@
 // so the desk test (../test/run.sh) builds it on the PC.
 //   SCREEN notifies: chunks [blob id, chunk index, chunk count] + data. A blob is a display-list frame 'D', a preset
 //                    icon 'I' or a menu list 'M' (not used here: the menu is in the frame as well).
+//                    Since 0.9.0 a frame may carry card tags and a glide class (fx.h), the remote glides the cards itself.
 //   STATE notify:    62 bytes, the fields the remote needs are picked out in State.
 #pragma once
 #include <stdint.h>
 #include <string.h>
+#include "../../common/fx.h"
 
 namespace proto {
 
@@ -29,44 +31,16 @@ struct Joiner {
   }
 };
 
-// ---------- display-list frame ----------
-enum Kind : uint8_t { TEXT = 1, FILL_RECT, FILL_RRECT, DRAW_RECT, FILL_CIRCLE, ARROW, ICON };
-constexpr int MAXI = 56, MAXT = 40;   // as dlist.h
-struct Item { uint8_t kind, aux, datum, len; int16_t x, y; uint8_t w, h; uint16_t col; char t[MAXT + 1]; };
-struct Frame { uint8_t w = 0, h = 0; uint16_t bg = 0; int n = 0; Item it[MAXI]; };
-
-inline int16_t i16(const uint8_t* p) { return (int16_t)(p[0] | (p[1] << 8)); }
-inline uint16_t u16(const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); }
-
-// false = not a frame this code understands (the frame in f is then left as it was)
-inline bool parseFrame(const uint8_t* b, size_t len, Frame& f) {
-  if (len < 8 || b[0] != 'D' || b[1] != 1) return false;
-  Frame t; t.w = b[3]; t.h = b[4]; t.bg = u16(b + 5);
-  const int cnt = b[7]; size_t n = 8;
-  for (int i = 0; i < cnt; i++) {
-    if (n + 11 > len || t.n >= MAXI) return false;
-    Item& it = t.it[t.n];
-    it.kind = b[n]; it.x = i16(b + n + 1); it.y = i16(b + n + 3); it.w = b[n + 5]; it.h = b[n + 6];
-    it.col = u16(b + n + 7); it.aux = b[n + 9]; it.datum = b[n + 10]; it.len = 0; it.t[0] = 0;
-    n += 11;
-    if (it.kind == TEXT) {
-      if (n + 1 > len) return false;
-      const uint8_t L = b[n++];
-      if (n + L > len) return false;
-      it.len = L > MAXT ? MAXT : L; memcpy(it.t, b + n, it.len); it.t[it.len] = 0;
-      n += L;
-    }
-    t.n++;
-  }
-  f = t;
-  return true;
-}
+// ---------- display-list frame: the shared parser (../../common/fx.h), with the 0.9.0 tags and glide class ----------
+using fx::Kind; using fx::TEXT; using fx::FILL_RECT; using fx::FILL_RRECT; using fx::DRAW_RECT; using fx::FILL_CIRCLE; using fx::ARROW; using fx::ICON;
+using fx::MAXI; using fx::MAXT; using fx::Item; using fx::Frame; using fx::i16; using fx::u16;
+inline bool parseFrame(const uint8_t* b, size_t len, Frame& f) { return fx::parseFrame(b, len, f); }
 
 // ---------- preset icon: strokes in 1/8 px relative to the icon box ----------
 enum IKind : uint8_t { I_LINE = 1, I_TRI, I_CIRCLE, I_RING, I_RECT, I_RRECT, I_SUV };
 struct IItem { uint8_t k, e; int16_t a, b, c, d, f, g; uint16_t col; };
 constexpr int MAXIC = 200;
-struct Icon { uint16_t key = 0; int n = 0; IItem it[MAXIC]; };
+struct Icon { uint16_t key = 0; uint8_t refW = 0; int n = 0; IItem it[MAXIC]; };   // refW 0: an icon without the 0.9.0 width, drawn unscaled
 
 inline bool parseIcon(const uint8_t* b, size_t len, Icon& ic) {
   if (len < 5 || b[0] != 'I' || b[1] != 1) return false;
@@ -78,6 +52,7 @@ inline bool parseIcon(const uint8_t* b, size_t len, Icon& ic) {
     it.k = p[0]; it.e = p[1]; it.a = i16(p + 2); it.b = i16(p + 4); it.c = i16(p + 6); it.d = i16(p + 8);
     it.f = i16(p + 10); it.g = i16(p + 12); it.col = u16(p + 14);
   }
+  ic.refW = len > 5 + (size_t)cnt * 16 ? b[5 + cnt * 16] : 0;
   return true;
 }
 
@@ -87,7 +62,7 @@ enum PState : uint8_t { IDLE, SETTLE, MEASURE, CAL_PULSE, MAIN_RUN, TOPUP, VENT,
 struct State {
   bool ok = false;
   uint8_t screen = 0, state = 0, err = 0, sndSeq = 0, sndId = 0;
-  bool purgeSel = false, purgeOpen = false;
+  bool purgeSel = false, purgeOpen = false, menuSel = false;
   // a run (or a calibration pulse) is on: a press must stop it at once, and the remote must not switch itself off
   bool running() const { return ok && state != IDLE && state != DONE && state != ERROR_; }
 };
@@ -95,7 +70,7 @@ inline bool parseState(const uint8_t* b, size_t len, State& s) {
   if (len < STATE_MIN || b[0] != 1) return false;
   s.ok = true; s.screen = b[1]; s.state = b[4]; s.err = b[5]; s.sndSeq = b[40]; s.sndId = b[41];
   const uint8_t pf = len >= STATE_FULL ? b[58] : 0;
-  s.purgeSel = pf & 2; s.purgeOpen = pf & 4;
+  s.purgeSel = pf & 2; s.purgeOpen = pf & 4; s.menuSel = pf & 32;
   return true;
 }
 

@@ -135,6 +135,7 @@ uint8_t customWheels = 4;
 // shows it too and can hold it (0.8.5). purgeOpen = this hold has the valve open; purgeSpent = the 60 s cap (or a refusal) ended
 // the hold, the knob must be released before the valve opens again.
 bool purgeSel = false, purgeOpen = false, purgeSpent = false;
+bool menuSel = false;   // 0.9.0: the MENU card of the main carousel is chosen (a press opens the menu)
 uint32_t resetArm = 0;   // RESET LEARNING waits for a second press
 int offIdx() { return settings.offAuto ? 0 : constrain((int)roundf(settings.offManual / 0.05f), 1, OFF_N); }
 int omxIdx() { return settings.omAuto ? 0 : constrain((int)roundf((settings.omMan - OFFMAX_LO) / 0.05f) + 1, 1, OMX_N); }
@@ -151,6 +152,8 @@ void beep(int n = 1) { sound::beep(n); }
 #include "ui_screens.h"
 
 // every screen ends here: in DEMO a magenta tag in the top right corner, so virtual tyres are never mistaken for real ones
+void carRender();   // ui_carousel.h
+bool carTake();
 void push() {
   if (g_demo || g_fakeV >= 0) {   // DEMO: virtual tyres; FAKE: a pressure typed over USB
     const char* tag = g_demo ? "DEMO" : "FAKE";
@@ -164,6 +167,7 @@ void push() {
     canvas.setFont(&fonts::Font0); canvas.setTextDatum(top_left); canvas.setTextColor(TFT_WHITE); dlString("BT", 3, 2);
   }
   dl::finish();   // the frame for the phone (dlist.h)
+  if (carTake()) carRender();   // a carousel: recorded at rest, drawn here with the glide (ui_carousel.h)
   canvas.pushSprite(0, 0);
 }
 
@@ -213,6 +217,8 @@ void arm() {   // only when a start would inflate or deflate
   if (d == D_UP || d == D_DOWN) { armed = true; armStage = 1; armT = millis(); } else sound::refuse();   // nothing to start: say so
 }
 void disarm(const char* why) { if (!armed) return; armed = false; armStage = 0; wlog::ev("ARM_CANCEL", wlog::kv("reason", String(why))); }
+#include "ui_carousel.h"
+bool carTake() { if (!car::local) return false; car::local = false; dl::noDraw = false; return true; }
 
 // ---------- menu LEARN ----------
 #define LEARN_N (DEFLATE ? 3 : 2)
@@ -480,7 +486,7 @@ void publishUi(int scr) {
   u.fake = g_fakeV >= 0; u.demo = g_demo;
   u.bar = sensor.bar(settings.calA, settings.calB); u.est = pump.estimate(); u.target = settings.target; u.staticBar = pump.staticBar(); u.p0 = pump.p0(); u.customEdit = customEdit; u.customStep = customStep; u.customWheels = customWheels;
   u.psi = settings.psi; for (int i = 0; i < N_PRESETS && i < 8; i++) u.presets[i] = settings.presetBar(i);
-  u.purgeAvail = DEFLATE; u.purgeSel = purgeSel; u.purgeOpen = purgeOpen && pump.valveOpen(); u.purgeSpent = purgeSpent;
+  u.menuSel = menuSel; u.purgeAvail = DEFLATE; u.purgeSel = purgeSel; u.purgeOpen = purgeOpen && pump.valveOpen(); u.purgeSpent = purgeSpent;
   u.purgeLeft = u.purgeOpen ? (uint8_t)min((pump.pulseLeft() + 999) / 1000, (uint32_t)255) : 0;
   u.filters = filtersDue(); u.wheels = settings.wheels;
   u.engLine = armed && idleDir(settings.target) == D_UP && *engText(engine()) ? (engine() == Eng::OFF ? 1 : engine() == Eng::NOMOD ? 2 : 3) : 0;
@@ -523,6 +529,8 @@ void setup() {
   input::begin();
   input::queueBegin();
   ble::menuSource = menuBlob;      // the menu as a list for the phone
+  dl::on = true;
+  iconsBuild();                    // the carousel pictures, once (icons.h)
   if (settings.bt) ble::begin();   // menu BLUETOOTH, off by default
   supply.setTrim(settings.vtrim);
   supply.setEngineOnV(settings.engV);
@@ -545,6 +553,83 @@ void setup() {
   esp_task_wdt_config_t wc = { .timeout_ms = WDT_MS, .idle_core_mask = 0, .trigger_panic = true };
   if (esp_task_wdt_reconfigure(&wc) != ESP_OK) esp_task_wdt_init(&wc);
   if (settings.wdog) esp_task_wdt_add(NULL);   // menu WATCHDOG
+}
+
+// a menu entry chosen (press on its card; the cards that lead somewhere first open over the screen, menuOpens)
+bool menuOpens(int e) {
+  switch (e) {
+    case M_UNITS: case M_TYRE: case M_DEMO: case M_VALVE: case M_VCHECK: case M_ECONF: case M_PSTUCK: case M_VSTUCK:
+    case M_HOSECHK: case M_RUNCHK: case M_WDOG: case M_SCREEN: case M_RESET: case M_PRESET_RESET: return false;
+    default: return true;   // groups, BACK, presets, EXIT and every entry with a screen of its own
+  }
+}
+void menuSelect(int e) {
+  if (e == -1) { menuPos = topPos(menuGroup); menuGroup = -1; return; }   // BACK: up, on the group just left
+        if (e >= M_P0 && e <= M_P7) { presetIdx = e - M_P0; presetEdit = settings.presetBar(presetIdx); screen = Screen::PRESET_EDIT; }
+        else if (e == M_PRESET_RESET) {   // two presses within 3 s
+          if (presetResetArm && millis() - presetResetArm < 3000) {
+            presetResetArm = 0;
+            if (settings.resetPresets(pump.busy() || pump.pulsing() || cal.active())) { wlog::ev("PRESETS_RESET", presetsKv()); beep(); }
+            else sound::refuse();
+          } else presetResetArm = millis();
+        }
+        else if (e <= -2) { menuGroup = -2 - e; menuPos = 0; }                      // into a group
+        else switch (e) {
+          case M_CAL:     pump.stop(); cal.start(); calEngArm = false; screen = Screen::CAL; break;   // no IO TEST pulse left on (review item 5)
+          case M_LEARN:   learnPos = 0; screen = Screen::LEARN_PICK; break;
+          case M_SENSOR:  screen = Screen::SENSOR; break;
+          case M_OUTPUT:  outPos = 0; screen = Screen::OUT_TEST; break;
+          case M_UNITS:   settings.psi = !settings.psi; settings.save(); break;
+          case M_TYRE: {  // press: next size; learned values are scaled by the air volume
+            const uint8_t old = settings.tyre;
+            settings.setTyre((settings.tyre + 1) % N_TYRE_SIZES);
+            wlog::ev("TYRE", wlog::kv("from", String(TYRES[old].name)) + wlog::kv("to", String(TYRES[settings.tyre].name)) +
+                             wlog::kv("air_L", settings.airL(), 0) + wlog::kv("rate", settings.rate, 4) + wlog::kv("tauD", settings.tauD, 1));
+          } break;
+          case M_OFFSET:  editItem = M_OFFSET; editIdx = offIdx(); screen = Screen::EDIT; break;
+          case M_OFFMAX:  editItem = M_OFFMAX; editIdx = omxIdx(); screen = Screen::EDIT; break;
+          case M_SETTLE:  editItem = M_SETTLE; editIdx = setIdx(); screen = Screen::EDIT; break;
+          case M_DEMO:    // virtual tyres for the desk: never saved, off at every power-up
+            g_demo = !g_demo; Sensor::simReset(); sensor.resetFilter(); wlog::ev("DEMO", wlog::kv("on", String(g_demo ? 1 : 0))); break;
+          case M_VALVE:
+            pump.stop();   // outputs off BEFORE g_valve changes (pump valve() closes K4 either way since 0.5.2)
+            settings.valve = g_valve = !settings.valve;
+            // with the valve the lowest target is 0.5 bar: the CUSTOM value too, not only the active target
+            if (settings.target < TARGET_MIN) settings.target = TARGET_MIN;
+            if (settings.custom < TARGET_MIN) settings.custom = TARGET_MIN;
+            for (auto& row : settings.ptab) for (float& v : row) if (v < TARGET_MIN) v = TARGET_MIN;   // the preset table too (0.8.0)
+            settings.save(); wlog::ev("VALVE", wlog::kv("on", String(g_valve ? 1 : 0))); break;
+          case M_VCHECK:  settings.vcheck = !settings.vcheck; settings.save(); break;
+          case M_VTRIM:   // set the shown AUX1 volts to the multimeter reading (needs the module and a voltage)
+            if (supply.rawVolts() < VBAT_MIN_V) beep(3);
+            else { trimEdit = settings.vtrim; editItem = M_VTRIM; screen = Screen::EDIT; }
+            break;
+          case M_ECONF:   settings.econfirm = !settings.econfirm; settings.save(); break;
+          case M_ENGV:    engVEdit = settings.engV; editItem = M_ENGV; screen = Screen::EDIT; break;
+          case M_PSTUCK:  settings.pchk = !settings.pchk; settings.save(); break;
+          case M_VSTUCK:  settings.vchk2 = !settings.vchk2; settings.save(); break;
+          case M_HOSECHK: settings.hosechk = !settings.hosechk; settings.save(); break;
+          case M_RUNCHK:  settings.runchk = !settings.runchk; settings.save(); break;
+          case M_WDOG:
+            settings.wdog = !settings.wdog; settings.save();
+            if (settings.wdog) esp_task_wdt_add(NULL); else esp_task_wdt_delete(NULL);
+            wlog::ev("WATCHDOG", wlog::kv("on", String(settings.wdog ? 1 : 0))); break;
+          case M_SCREEN:  settings.rot = (settings.rot + 1) % 4; settings.save(); applyRotation(); break;
+          case M_RESET:   // two presses within 3 s, so a stray click cannot wipe what was learned
+            if (resetArm && millis() - resetArm < 3000) { settings.resetLearning(); wlog::ev("RESET_LEARNING", ""); beep(); resetArm = 0; }
+            else resetArm = millis();
+            break;
+          case M_UPDATE:  pump.stop(); ble::end(); ota.start(&settings.psi, settings.wifiPass); screen = Screen::OTA; break;   // Wi-Fi and BLE never together
+          case M_BT:      btPos = 0; btForgetArm = 0; screen = Screen::BT; break;
+          case M_WIFIPASS:
+            strncpy(wifiPassEdit, settings.wifiPass, sizeof wifiPassEdit);
+            wifiPassEdit[sizeof wifiPassEdit - 1] = 0;
+            if (!wifiPassEdit[0]) strncpy(wifiPassEdit, OTA_PASS, sizeof wifiPassEdit);
+            wifiPassPos = 0; screen = Screen::WIFI_PASS; break;
+          case M_VERSION: screen = Screen::VERSION; break;
+          case M_HOURS:   screen = Screen::HOURS; break;
+          default: screen = Screen::MAIN; break;
+        }
 }
 
 void loop() {
@@ -615,6 +700,15 @@ void loop() {
     else if (screen == Screen::HOURS || screen == Screen::HOURS_CONF) b = input::Btn::SHORT;
     else b = input::Btn::LONG;
   }
+  // 0.9.0: a card is opening over the screen (OPEN_MS): the knob waits, then what was chosen happens
+  if (car::openT) {
+    steps = 0; b = input::Btn::NONE;
+    if (millis() - car::openT >= car::OPEN_MS) {
+      const int k = car::openKind, a = car::openArg; car::openT = 0;
+      if (k == 1 && screen == Screen::MAIN) { screen = Screen::MENU; menuPos = 0; menuGroup = -1; sound::menuIn(); }
+      else if (k == 2 && screen == Screen::MENU) menuSelect(a);
+    }
+  }
   // input feedback (0.6.2): tick on a turn, click on a press, a lower tone on a hold, a three-note call when the hold opens
   // the menu. Skipped while a result / error sound plays; a turn is silent during a run (it does nothing there).
   if (!sound::busy()) {
@@ -651,20 +745,16 @@ void loop() {
       if (armed && steps) { disarm("KNOB"); steps = 0; }               // a turn only cancels the armed start
       if (armed && millis() - armT >= ARM_MS) disarm("TIMEOUT");
       if (purgeSel && !DEFLATE) purgeSel = false;                        // VALVE switched off: no PURGE position
+      if (menuSel) purgeSel = false;
       if (steps && !pump.busy() && !purgeOpen) {
-        // the knob steps through the typical pressures (config.h PRESETS), clockwise = higher; CUSTOM is last
-        // 0.7.3, owner: the presets go round (CUSTOM <-> HIGHWAY), like the menu; one step at a time, skipping a preset
-        // below the lowest target in the direction of travel
-        // 0.8.4, owner: with the valve fitted one more position after CUSTOM: PURGE (index N_PRESETS, not a preset)
-        const int NP = N_PRESETS + (DEFLATE ? 1 : 0);
-        const int dir = steps > 0 ? -1 : 1;
-        int i = purgeSel ? N_PRESETS : settings.preset;
-        for (int k = 0; k < abs(steps); k++) {
-          int tries = 0;
-          do { i = ((i + dir) % NP + NP) % NP; } while (i < N_PRESETS && settings.presetBar(i) < TARGET_MIN && ++tries < NP);
-        }
-        purgeSel = i == N_PRESETS;
-        if (!purgeSel) { settings.preset = i; settings.target = settings.presetBar(i); }
+        // 0.9.0, owner: the modes are a carousel, one card per step, round: the presets at or above the lowest target
+        // (config.h PRESETS, high to low, CUSTOM last), PURGE (valve fitted, 0.8.4), MENU. Clockwise brings the next
+        // card, the first of the small ones waiting below (before 0.9.0 clockwise went to the higher pressure).
+        int pos[12]; const int n = ringList(pos);
+        int cur = 0; for (int k = 0; k < n; k++) if (pos[k] == ringNow()) cur = k;
+        cur = ((cur + steps) % n + n) % n;
+        menuSel = pos[cur] == POS_MENU; purgeSel = pos[cur] == POS_PURGE;
+        if (pos[cur] < N_PRESETS) { settings.preset = pos[cur]; settings.target = settings.presetBar(pos[cur]); }
         pump.clearResult();
       }
       static bool dirty = false; static uint32_t lastTurn = 0;
@@ -694,6 +784,8 @@ void loop() {
       // (the hold used to fire LONG, which is ignored during a run, and its release then gave nothing: the run went on)
       const bool stopNow = pump.busy() && (b == input::Btn::SHORT || b == input::Btn::MID || b == input::Btn::LONG);
       if (stopNow) { pump.stop(); b = input::Btn::NONE; }   // the same hold must not open the menu right after the stop
+      else if (b == input::Btn::SHORT && menuSel && pump.state() == PState::IDLE) { disarm("MENU"); car::open(1, 0); }   // the MENU card opens over the screen, then the menu
+      else if (b == input::Btn::SHORT && menuSel) pump.clearResult();
       else if (b == input::Btn::SHORT) {
         if (pump.state() == PState::DONE || pump.state() == PState::ERROR) pump.clearResult();
         else if (startBlocked()) { disarm("NO_AIR"); sound::refuse(); }                  // CONNECT SYSTEM: nothing to start
@@ -717,75 +809,13 @@ void loop() {
       if (b == input::Btn::LONG) { screen = Screen::MAIN; menuGroup = -1; }          // hold leaves the menu from any level
       if (b == input::Btn::SHORT) {
         const int e = menuEntry(menuPos);
-        if (e == -1) { menuPos = topPos(menuGroup); menuGroup = -1; }                 // BACK: up, on the group just left
-        else if (e >= M_P0 && e <= M_P7) { presetIdx = e - M_P0; presetEdit = settings.presetBar(presetIdx); screen = Screen::PRESET_EDIT; }
-        else if (e == M_PRESET_RESET) {   // two presses within 3 s
-          if (presetResetArm && millis() - presetResetArm < 3000) {
-            presetResetArm = 0;
-            if (settings.resetPresets(pump.busy() || pump.pulsing() || cal.active())) { wlog::ev("PRESETS_RESET", presetsKv()); beep(); }
-            else sound::refuse();
-          } else presetResetArm = millis();
-        }
-        else if (e <= -2) { menuGroup = -2 - e; menuPos = 0; }                      // into a group
-        else switch (e) {
-          case M_CAL:     pump.stop(); cal.start(); calEngArm = false; screen = Screen::CAL; break;   // no IO TEST pulse left on (review item 5)
-          case M_LEARN:   learnPos = 0; screen = Screen::LEARN_PICK; break;
-          case M_SENSOR:  screen = Screen::SENSOR; break;
-          case M_OUTPUT:  outPos = 0; screen = Screen::OUT_TEST; break;
-          case M_UNITS:   settings.psi = !settings.psi; settings.save(); break;
-          case M_TYRE: {  // press: next size; learned values are scaled by the air volume
-            const uint8_t old = settings.tyre;
-            settings.setTyre((settings.tyre + 1) % N_TYRE_SIZES);
-            wlog::ev("TYRE", wlog::kv("from", String(TYRES[old].name)) + wlog::kv("to", String(TYRES[settings.tyre].name)) +
-                             wlog::kv("air_L", settings.airL(), 0) + wlog::kv("rate", settings.rate, 4) + wlog::kv("tauD", settings.tauD, 1));
-          } break;
-          case M_OFFSET:  editItem = M_OFFSET; editIdx = offIdx(); screen = Screen::EDIT; break;
-          case M_OFFMAX:  editItem = M_OFFMAX; editIdx = omxIdx(); screen = Screen::EDIT; break;
-          case M_SETTLE:  editItem = M_SETTLE; editIdx = setIdx(); screen = Screen::EDIT; break;
-          case M_DEMO:    // virtual tyres for the desk: never saved, off at every power-up
-            g_demo = !g_demo; Sensor::simReset(); sensor.resetFilter(); wlog::ev("DEMO", wlog::kv("on", String(g_demo ? 1 : 0))); break;
-          case M_VALVE:
-            pump.stop();   // outputs off BEFORE g_valve changes (pump valve() closes K4 either way since 0.5.2)
-            settings.valve = g_valve = !settings.valve;
-            // with the valve the lowest target is 0.5 bar: the CUSTOM value too, not only the active target
-            if (settings.target < TARGET_MIN) settings.target = TARGET_MIN;
-            if (settings.custom < TARGET_MIN) settings.custom = TARGET_MIN;
-            for (auto& row : settings.ptab) for (float& v : row) if (v < TARGET_MIN) v = TARGET_MIN;   // the preset table too (0.8.0)
-            settings.save(); wlog::ev("VALVE", wlog::kv("on", String(g_valve ? 1 : 0))); break;
-          case M_VCHECK:  settings.vcheck = !settings.vcheck; settings.save(); break;
-          case M_VTRIM:   // set the shown AUX1 volts to the multimeter reading (needs the module and a voltage)
-            if (supply.rawVolts() < VBAT_MIN_V) beep(3);
-            else { trimEdit = settings.vtrim; editItem = M_VTRIM; screen = Screen::EDIT; }
-            break;
-          case M_ECONF:   settings.econfirm = !settings.econfirm; settings.save(); break;
-          case M_ENGV:    engVEdit = settings.engV; editItem = M_ENGV; screen = Screen::EDIT; break;
-          case M_PSTUCK:  settings.pchk = !settings.pchk; settings.save(); break;
-          case M_VSTUCK:  settings.vchk2 = !settings.vchk2; settings.save(); break;
-          case M_HOSECHK: settings.hosechk = !settings.hosechk; settings.save(); break;
-          case M_RUNCHK:  settings.runchk = !settings.runchk; settings.save(); break;
-          case M_WDOG:
-            settings.wdog = !settings.wdog; settings.save();
-            if (settings.wdog) esp_task_wdt_add(NULL); else esp_task_wdt_delete(NULL);
-            wlog::ev("WATCHDOG", wlog::kv("on", String(settings.wdog ? 1 : 0))); break;
-          case M_SCREEN:  settings.rot = (settings.rot + 1) % 4; settings.save(); applyRotation(); break;
-          case M_RESET:   // two presses within 3 s, so a stray click cannot wipe what was learned
-            if (resetArm && millis() - resetArm < 3000) { settings.resetLearning(); wlog::ev("RESET_LEARNING", ""); beep(); resetArm = 0; }
-            else resetArm = millis();
-            break;
-          case M_UPDATE:  pump.stop(); ble::end(); ota.start(&settings.psi, settings.wifiPass); screen = Screen::OTA; break;   // Wi-Fi and BLE never together
-          case M_BT:      btPos = 0; btForgetArm = 0; screen = Screen::BT; break;
-          case M_WIFIPASS:
-            strncpy(wifiPassEdit, settings.wifiPass, sizeof wifiPassEdit);
-            wifiPassEdit[sizeof wifiPassEdit - 1] = 0;
-            if (!wifiPassEdit[0]) strncpy(wifiPassEdit, OTA_PASS, sizeof wifiPassEdit);
-            wifiPassPos = 0; screen = Screen::WIFI_PASS; break;
-          case M_VERSION: screen = Screen::VERSION; break;
-          case M_HOURS:   screen = Screen::HOURS; break;
-          default: screen = Screen::MAIN; break;
-        }
+        if (menuOpens(e)) { car::open(2, e); b = input::Btn::NONE; }                 // 0.9.0: the card opens first (carOpenDone)
       }
-      if (screen == Screen::MENU) drawMenu();
+      if (b == input::Btn::SHORT) menuSelect(menuEntry(menuPos));
+      if (screen == Screen::MENU) drawMenuCarousel();
       break;
+
+
 
     case Screen::EDIT:
       if (editItem == M_ENGV) {   // turn: 0.1 V, 1 s press: default, press: save, hold: back

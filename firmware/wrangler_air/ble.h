@@ -70,7 +70,7 @@ inline size_t pack(const UiSnapshot& u, uint8_t* b) {
   p16(36, lroundf(u.customEdit * 1000)); b[38] = u.customStep; b[39] = u.customWheels;   // CUSTOM editor (0.7.4)
   b[40] = g_sndSeq; b[41] = g_sndId;   // the last sound (sound.h mark), for the phone to play too (0.7.6)
   for (int i = 0; i < 8; i++) p16(42 + 2 * i, lroundf(u.presets[i] * 1000));   // the preset table (0.8.0)
-  b[58] = (u.purgeAvail ? 1 : 0) | (u.purgeSel ? 2 : 0) | (u.purgeOpen ? 4 : 0) | (u.purgeSpent ? 8 : 0) | (u.filters ? 16 : 0);
+  b[58] = (u.purgeAvail ? 1 : 0) | (u.purgeSel ? 2 : 0) | (u.purgeOpen ? 4 : 0) | (u.purgeSpent ? 8 : 0) | (u.filters ? 16 : 0) | (u.menuSel ? 32 : 0);
   b[59] = u.purgeLeft; b[60] = u.wheels; b[61] = u.engLine;
   return STATE_N;
 }
@@ -129,7 +129,7 @@ inline void begin() {
 }
 inline void end() {
   if (!on) return;
-  pairUntil = 0; on = false; stateCh = nullptr; screenCh = nullptr; server = nullptr; dl::on = false;
+  pairUntil = 0; on = false; stateCh = nullptr; screenCh = nullptr; server = nullptr;
   NimBLEDevice::deinit(true);
   wlog::ev("BT", wlog::kv("on", String(0)));
 }
@@ -172,8 +172,8 @@ inline void pumpOut() {
 }
 // the newest display-list frame; before it the preset icon once per connection and icon (the phone caches it by key)
 inline void sendScreen() {
-  static uint32_t last = 0, lastFrame = 0; static uint8_t prev[1200]; static size_t prevN = 0;
-  static uint16_t sentKeys[8] = {0}; static uint8_t sentAt = 0;
+  static uint32_t last = 0, lastFrame = 0; static uint8_t prev[1600]; static size_t prevN = 0;
+  static uint16_t sentKeys[64] = {0}; static uint8_t sentAt = 0;
   if (!screenCh || !connected()) { outN = 0; return; }
   pumpOut();
   if (outBusy() || dl::frames == lastFrame) return;
@@ -185,18 +185,23 @@ inline void sendScreen() {
     if (!mn) mPrevN = 0;
     else if (mn != mPrevN || memcmp(mb, mPrev, mn)) { memcpy(mPrev, mb, mn); mPrevN = mn; queueBlob(mb, mn); pumpOut(); return; }
   }
-  const uint16_t key = dl::icKey;
-  bool known = !key;
-  for (uint16_t k : sentKeys) if (k == key) known = true;
-  if (!known) {   // the icon first, the frame on a later pass
+  // icons the frame names, each once per connection: the pooled ones (0.9.0 carousels) and the one drawn last
+  // (drawPresetIcon on the run screens, dl::icKey)
+  auto sent = [&](uint16_t k) { for (uint16_t s : sentKeys) if (s == k) return true; return false; };
+  for (int i = 0; i < dl::nReady; i++) {
+    const dl::Item& it = dl::ready[i];
+    const uint16_t k = it.col;
+    if (it.kind != dl::ICON || !k || it.aux == fx::ICON_PURGE || sent(k)) continue;
     static uint8_t ib[3300];
-    queueBlob(ib, dl::icEncode(ib, sizeof ib));
-    sentKeys[sentAt++ % 8] = key;
+    size_t bn = dl::poolFind(k) ? dl::poolEncode(k, ib, sizeof ib) : k == dl::icKey ? dl::icEncode(ib, sizeof ib) : 0;
+    if (!bn) continue;
+    queueBlob(ib, bn);
+    sentKeys[sentAt++ % 64] = k;
     pumpOut();
-    return;
+    return;   // the frame on a later pass
   }
   const uint32_t now = millis();
-  static uint8_t buf[1200];
+  static uint8_t buf[1600];
   const size_t n = dl::encode(buf, sizeof buf, 0);
   const bool changed = n != prevN || memcmp(buf + 3, prev + 3, n > 3 ? n - 3 : 0) != 0;   // byte 2 is the frame id
   if (!screenNow && now - last < (changed ? SCREEN_MS : SCREEN_IDLE_MS)) return;
@@ -205,7 +210,7 @@ inline void sendScreen() {
   queueBlob(buf, n); pumpOut();
 }
 inline void update(const UiSnapshot& u) {
-  dl::on = dl::force || (on && connected() > 0);
+  dl::on = true;   // 0.9.0: always recorded, the carousels draw themselves from the record
   if (!on) return;
   sendScreen();
   if (evConn)   {

@@ -14,15 +14,22 @@
 //   kind 7 ICON        preset icon in the box x, y, w, h (= 0.62 w); aux = preset, colour grey when dimmed
 // Font ids: 0 Font0 (8 px), 1 Font2 (16 px), 2 FreeSans 9 pt, 3 FreeSansBold 9 pt, 4 Bold 12 pt, 5 Bold 18 pt,
 //           6 Font7 (7-segment digits, 48 px), 7 other
+//
+// 0.9.0 (carousels, ../common/fx.h): an item may carry a tag (the card it is, or the card it rides on), the frame an
+// animation class; both go in a tail after the items that older readers skip. Icons can live in a pool (built once at
+// boot at a reference width) and be shown scaled in any box; the pool sends each icon once per connection.
+// noDraw: the dl* wrappers only record. A carousel screen records its rest layout so, and push() draws the frame
+// through the same renderer as the remote (fx_draw.h), with the glide between rest layouts.
 #pragma once
 #include <M5Unified.h>
+#include "../common/fx.h"
 
 extern M5Canvas canvas;
 
 namespace dl {
 enum Kind : uint8_t { TEXT = 1, FILL_RECT, FILL_RRECT, DRAW_RECT, FILL_CIRCLE, ARROW, ICON };
-constexpr int MAXI = 56, MAXT = 40;
-struct Item { uint8_t kind, aux, datum, len; int16_t x, y; uint8_t w, h; uint16_t col; char t[MAXT]; };
+constexpr int MAXI = 80, MAXT = 40;
+struct Item { uint8_t kind, aux, datum, len, tag; int16_t x, y; uint8_t w, h; uint16_t col; char t[MAXT]; };
 
 inline bool on = false;          // record only while a phone is connected (set by ble.h)
 inline bool force = false;       // USB `dl`: record without a phone, for the bench layout check
@@ -30,6 +37,16 @@ inline int mute = 0;             // > 0 inside a preset icon: its own strokes ar
 inline Item cur[MAXI]; inline int nCur = 0; inline uint16_t bgCur = 0;
 inline Item ready[MAXI]; inline int nReady = 0; inline uint16_t bgReady = 0; inline uint8_t W = 0, H = 0;
 inline uint32_t frames = 0;      // finished frames, ble.h sends the newest
+inline uint8_t tagCur = 0;       // the tag new items get (DlTag below)
+inline uint8_t animCur = 0, animReady = 0;   // fx::Anim of the frame being recorded / of the ready one
+inline bool noDraw = false;      // record only, the canvas is left alone
+// a layout made for box s, recorded into box r (a squeezed or opening card): positions and sizes mapped s -> r
+inline bool xf = false; inline float xfSx, xfSy, xfKx, xfKy, xfRx, xfRy;
+inline void xfSet(int sx, int sy, int sw, int sh, int rx, int ry, int rw, int rh) {
+  xf = sx != rx || sy != ry || sw != rw || sh != rh;
+  xfSx = sx; xfSy = sy; xfRx = rx; xfRy = ry; xfKx = sw ? (float)rw / sw : 1; xfKy = sh ? (float)rh / sh : 1;
+}
+inline void xfOff() { xf = false; }
 
 inline uint8_t u8c(int v) { return (uint8_t)constrain(v, 0, 255); }
 inline uint8_t fontId(const lgfx::IFont* f) {
@@ -41,14 +58,18 @@ inline uint8_t fontId(const lgfx::IFont* f) {
 }
 inline Item* add(Kind k, int x, int y, int w, int h, uint16_t c, uint8_t aux = 0) {
   if (!on || mute || nCur >= MAXI) return nullptr;
+  if (xf) {
+    x = lroundf(xfRx + (x - xfSx) * xfKx); y = lroundf(xfRy + (y - xfSy) * xfKy);
+    if (k != TEXT) { w = lroundf(w * xfKx); h = lroundf(h * (k == FILL_CIRCLE ? xfKx : xfKy)); }
+  }
   Item& it = cur[nCur++];
-  it.kind = k; it.x = x; it.y = y; it.w = u8c(w); it.h = u8c(h); it.col = c; it.aux = aux; it.datum = 0; it.len = 0;
+  it.kind = k; it.x = x; it.y = y; it.w = u8c(w); it.h = u8c(h); it.col = c; it.aux = aux; it.datum = 0; it.len = 0; it.tag = tagCur;
   return &it;
 }
 // push(): the frame is complete
 inline void finish() {
   if (!on) { nCur = 0; return; }
-  memcpy(ready, cur, sizeof(Item) * nCur); nReady = nCur; bgReady = bgCur;
+  memcpy(ready, cur, sizeof(Item) * nCur); nReady = nCur; bgReady = bgCur; animReady = animCur;
   W = u8c(canvas.width()); H = u8c(canvas.height()); frames++;
   nCur = 0;
 }
@@ -68,6 +89,12 @@ inline size_t encode(uint8_t* b, size_t cap, uint8_t id) {
     cnt++;
   }
   b[cntAt] = cnt;
+  // 0.9.0 tail: 'X', anim, tag count, (item index, tag) pairs
+  int tags = 0; for (int i = 0; i < cnt; i++) if (ready[i].tag) tags++;
+  if (tags && n + 3 + 2 * tags <= cap) {
+    b[n++] = 'X'; b[n++] = animReady; b[n++] = (uint8_t)tags;
+    for (int i = 0; i < cnt; i++) if (ready[i].tag) { b[n++] = (uint8_t)i; b[n++] = ready[i].tag; }
+  }
   return n;
 }
 // ---------- preset icon, vector (0.7.2): the icon's own strokes in 1/8 px relative to its box ----------
@@ -114,13 +141,43 @@ inline uint16_t icEnd() {
   return icKey;
 }
 
+// ---------- icon pool (0.9.0): icons built once at boot at a reference width, shown scaled in any box ----------
+struct PoolIc { uint16_t key; uint8_t refW, refH; uint16_t off, n; };
+constexpr int POOL_N = 2400, POOL_IC = 96;
+inline IItem pool[POOL_N]; inline int poolN = 0;
+inline PoolIc pic[POOL_IC]; inline int nPic = 0;
+inline const PoolIc* poolFind(uint16_t key) { for (int i = 0; i < nPic; i++) if (pic[i].key == key) return &pic[i]; return nullptr; }
+// after icBegin / strokes / icEnd: keep the strokes; returns the key (0 = no room)
+inline uint16_t poolAdd(uint8_t refW, uint8_t refH) {
+  if (!icKey || nPic >= POOL_IC || poolN + nIc > POOL_N) return 0;
+  if (poolFind(icKey)) return icKey;
+  pic[nPic++] = {icKey, refW, refH, (uint16_t)poolN, (uint16_t)nIc};
+  memcpy(pool + poolN, ic, sizeof(IItem) * nIc); poolN += nIc;
+  return icKey;
+}
+inline size_t poolEncode(uint16_t key, uint8_t* b, size_t cap) {
+  const PoolIc* p = poolFind(key);
+  if (!p || cap < 6) return 0;
+  size_t n = 0;
+  b[n++] = 'I'; b[n++] = 1; b[n++] = key & 0xFF; b[n++] = key >> 8; const size_t cntAt = n++; uint8_t cnt = 0;
+  for (int i = 0; i < p->n && n + 17 <= cap && cnt < 255; i++, cnt++) {
+    const IItem& it = pool[p->off + i];
+    b[n++] = it.k; b[n++] = it.e;
+    for (int16_t v : {it.a, it.b, it.c, it.d, it.f, it.g}) { b[n++] = v & 0xFF; b[n++] = (v >> 8) & 0xFF; }
+    b[n++] = it.col & 0xFF; b[n++] = it.col >> 8;
+  }
+  b[cntAt] = cnt;
+  b[n++] = p->refW;   // the 0.9.0 tail: reference width
+  return n;
+}
+
 inline uint16_t to565(uint32_t rgb888) { return ((rgb888 >> 8) & 0xF800) | ((rgb888 >> 5) & 0x07E0) | ((rgb888 >> 3) & 0x001F); }
 }  // namespace dl
 
 // ---------- wrappers: draw on the canvas and record ----------
-inline void dlClear(uint16_t c) { canvas.fillSprite(c); dl::nCur = 0; dl::bgCur = c; }
+inline void dlClear(uint16_t c) { if (!dl::noDraw) canvas.fillSprite(c); dl::nCur = 0; dl::bgCur = c; dl::animCur = 0; }
 inline void dlString(const String& t, int x, int y) {
-  canvas.drawString(t, x, y);
+  if (!dl::noDraw) canvas.drawString(t, x, y);
   if (!dl::on || dl::mute || !t.length()) return;
   const auto& st = canvas.getTextStyle();
   dl::Item* it = dl::add(dl::TEXT, x, y, canvas.textWidth(t), canvas.fontHeight(), dl::to565(st.fore_rgb888), dl::fontId(canvas.getFont()));
@@ -128,13 +185,19 @@ inline void dlString(const String& t, int x, int y) {
   it->datum = (uint8_t)st.datum;
   it->len = (uint8_t)min((int)t.length(), dl::MAXT); memcpy(it->t, t.c_str(), it->len);
 }
-inline void dlFillRect(int x, int y, int w, int h, uint16_t c) { canvas.fillRect(x, y, w, h, c); dl::add(dl::FILL_RECT, x, y, w, h, c); }
-inline void dlFillRRect(int x, int y, int w, int h, int r, uint16_t c) { canvas.fillRoundRect(x, y, w, h, r, c); dl::add(dl::FILL_RRECT, x, y, w, h, c, dl::u8c(r)); }
-inline void dlDrawRect(int x, int y, int w, int h, uint16_t c) { canvas.drawRect(x, y, w, h, c); dl::add(dl::DRAW_RECT, x, y, w, h, c); }
-inline void dlFillCircle(int x, int y, int r, uint16_t c) { canvas.fillCircle(x, y, r, c); dl::add(dl::FILL_CIRCLE, x, y, r, r, c); }
+inline void dlFillRect(int x, int y, int w, int h, uint16_t c) { if (!dl::noDraw) canvas.fillRect(x, y, w, h, c); dl::add(dl::FILL_RECT, x, y, w, h, c); }
+inline void dlFillRRect(int x, int y, int w, int h, int r, uint16_t c) { if (!dl::noDraw) canvas.fillRoundRect(x, y, w, h, r, c); dl::add(dl::FILL_RRECT, x, y, w, h, c, dl::u8c(r)); }
+inline void dlDrawRect(int x, int y, int w, int h, uint16_t c) { if (!dl::noDraw) canvas.drawRect(x, y, w, h, c); dl::add(dl::DRAW_RECT, x, y, w, h, c); }
+inline void dlFillCircle(int x, int y, int r, uint16_t c) { if (!dl::noDraw) canvas.fillCircle(x, y, r, c); dl::add(dl::FILL_CIRCLE, x, y, r, r, c); }
 // direction arrow in the box (x, y, w, h)
 inline void dlArrow(int x, int y, int w, int h, bool up, uint16_t c) {
-  if (up) canvas.fillTriangle(x, y + h, x + w, y + h, x + w / 2, y, c);
+  if (dl::noDraw) {}
+  else if (up) canvas.fillTriangle(x, y + h, x + w, y + h, x + w / 2, y, c);
   else    canvas.fillTriangle(x, y, x + w, y, x + w / 2, y + h, c);
   dl::add(dl::ARROW, x, y, w, h, c, up ? 0 : 1);
 }
+
+// items recorded inside this scope get tag t (a card id, or id | fx::CHILD for what rides on it)
+struct DlTag { uint8_t prev; explicit DlTag(uint8_t t) : prev(dl::tagCur) { dl::tagCur = t; } ~DlTag() { dl::tagCur = prev; } };
+// a pooled icon (or fx::ICON_PURGE) in the box x, y, w, h; key = pool key (0 for the PURGE tyre, col then = open)
+inline void dlIcon(uint8_t id, uint16_t key, int x, int y, int w, int h) { dl::add(dl::ICON, x, y, w, h, key, id); }

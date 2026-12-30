@@ -97,7 +97,8 @@ int main() {
 
   // ---------- STATE (ble.h pack) ----------
   { uint8_t b[62] = {0}; b[0] = 1; b[1] = 0; b[4] = proto::MAIN_RUN; b[5] = 0; b[40] = 9; b[41] = 6; b[58] = 2 | 4;
-    proto::State s; CHECK(proto::parseState(b, 62, s) && s.running() && s.sndSeq == 9 && s.sndId == 6 && s.purgeSel && s.purgeOpen);
+    proto::State s; CHECK(proto::parseState(b, 62, s) && s.running() && s.sndSeq == 9 && s.sndId == 6 && s.purgeSel && s.purgeOpen && !s.menuSel);
+    b[58] = 32; CHECK(proto::parseState(b, 62, s) && s.menuSel && !s.purgeSel); b[58] = 2 | 4;
     b[4] = proto::DONE; CHECK(proto::parseState(b, 62, s) && !s.running());
     b[4] = proto::ERROR_; CHECK(proto::parseState(b, 62, s) && !s.running());
     b[4] = proto::PROBE; CHECK(proto::parseState(b, 62, s) && s.running());
@@ -128,6 +129,62 @@ int main() {
     CHECK(at.size() == 1 && at[0] <= 40); }
   { proto::Button b; b.update(true, 0, false, false); CHECK(b.held(1500) == 1500); b.update(true, 5000, false, false); CHECK(b.held(5100) == 0); }
   printf("  [%s] button: short, medium, menu on release, power off at 5 s, stop at once in a run, PURGE\n", fails ? "FAIL" : "ok");
+
+
+  // ---------- 0.9.0: card tags, glide class and pooled icons, main encoder -> remote parser -> Tweener ----------
+  {
+    dl::on = true;
+    dlClear(0);
+    dl::animCur = fx::A_SPRING;
+    { DlTag t(5); dlFillRRect(4, 4, 232, 74, 12, 0x18E3); }
+    { DlTag t(5 | fx::CHILD); canvas.f = &fonts::Font7; dlString("2.5", 228, 6); dlIcon(3, 0x1234, 10, 8, 100, 62); }
+    { DlTag t(6); dlFillRRect(90, 86, 54, 46, 8, 0x18E3); }
+    // a squeezed card: its layout made for 232 x 74 mapped into the smaller box
+    dl::xfSet(4, 4, 232, 74, 12, 10, 216, 62); { DlTag t(7 | fx::CHILD); dlFillRect(4, 4, 232, 74, 1); } dl::xfOff();
+    dlFillRect(0, 0, 10, 10, 2);                               // untagged
+    dl::finish();
+    uint8_t b[1600]; const size_t n = dl::encode(b, sizeof b, 1);
+    fx::Frame g; CHECK(proto::parseFrame(b, n, g));
+    CHECK(g.anim == fx::A_SPRING && g.n == 6);
+    CHECK(g.it[0].tag == 5 && g.it[1].tag == (5 | fx::CHILD) && g.it[2].tag == (5 | fx::CHILD) && g.it[3].tag == 6 && g.it[5].tag == 0);
+    CHECK(g.it[2].kind == fx::ICON && g.it[2].col == 0x1234 && g.it[2].aux == 3);
+    CHECK(g.it[4].x == 12 && g.it[4].y == 10 && g.it[4].w == 216 && g.it[4].h == 62);
+    // an older reader stops at the item count: the same 6 items, the tail ignored
+    CHECK(b[7] == 6);
+
+    // the glide: card 5 moves from the big slot to a small one
+    fx::Tweener tw; tw.frame(g, 1000);
+    CHECK(tw.n == 2 && !tw.busy(1000));
+    fx::Place p0 = fx::place(g.it[1], tw, 1000); CHECK(p0.show && p0.x == 228 && p0.y == 6);
+    fx::Frame h = g; h.it[0].x = 90; h.it[0].y = 86; h.it[0].w = 54; h.it[0].h = 46;   // the rest place changed
+    h.it[1].x = 90 + 50; h.it[1].y = 86 + 2;
+    tw.frame(h, 2000);
+    CHECK(tw.busy(2000) && tw.busy(2599) && !tw.busy(2600));
+    const fx::Move* m = tw.find(5);
+    fx::Rect r0 = tw.at(*m, 2000), r1 = tw.at(*m, 2600);
+    CHECK(r0.x == 4 && r0.w == 232 && r1.x == 90 && r1.w == 54);
+    bool over = false; for (uint32_t t = 2000; t <= 2600; t += 10) if (tw.at(*m, t).x > 90.5f) over = true;   // easeOutBack overshoots
+    CHECK(over);
+    fx::Place pm = fx::place(h.it[1], tw, 2100); CHECK(!pm.show);           // a text on a card in motion is hidden
+    fx::Place pe = fx::place(h.it[1], tw, 2600); CHECK(pe.show && fabsf(pe.x - 140) < 0.01f);
+    fx::Place pi = fx::place(h.it[2], tw, 2200); CHECK(pi.k > 1.2f && pi.k < 232.0f / 54);   // the icon scales with its card (still bigger than its small rest size)
+    // a card no longer in the frame is forgotten; a new one appears at its rest place
+    fx::Frame k = h; k.it[3].tag = 9; tw.frame(k, 3000);
+    CHECK(!tw.find(6) && tw.find(9) && !tw.busy(3000));
+    // A_NONE: a jump
+    fx::Frame j2 = k; j2.anim = fx::A_NONE; j2.it[0].x = 4; tw.frame(j2, 4000); CHECK(!tw.busy(4000) && tw.at(*tw.find(5), 4000).x == 4);
+  }
+  // pooled icon: strokes plus the reference width
+  {
+    dl::poolN = 0; dl::nPic = 0;
+    dl::icBegin(0, 0); dl::icAdd(dl::I_LINE, 0, 0, 48, 48, 0, 0, 3, 0xFFFF); dl::icAdd(dl::I_CIRCLE, 24, 24, 5, 0, 0, 0, 0, 0xF800);
+    dl::icEnd(); const uint16_t pk = dl::poolAdd(48, 48);
+    CHECK(pk && dl::poolFind(pk) && dl::poolFind(pk)->n == 2);
+    uint8_t b[400]; const size_t n = dl::poolEncode(pk, b, sizeof b);
+    proto::Icon pi; CHECK(proto::parseIcon(b, n, pi) && pi.key == pk && pi.n == 2 && pi.refW == 48);
+    CHECK(proto::parseIcon(b, n - 1, pi) && pi.refW == 0);                // an icon without the tail: unscaled
+  }
+  printf("  [%s] 0.9.0 card tags, glide (spring overshoot, children, hidden texts), pooled icons\n", fails ? "FAIL" : "ok");
 
   printf("==== remote proto: %s (%d failed)\n", fails ? "FAILED" : "all ok", fails);
   return fails ? 1 : 0;
