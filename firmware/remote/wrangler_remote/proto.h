@@ -62,7 +62,7 @@ enum PState : uint8_t { IDLE, SETTLE, MEASURE, CAL_PULSE, MAIN_RUN, TOPUP, VENT,
 struct State {
   bool ok = false;
   uint8_t screen = 0, state = 0, err = 0, sndSeq = 0, sndId = 0;
-  bool purgeSel = false, purgeOpen = false, menuSel = false;
+  bool purgeSel = false, purgeOpen = false, menuSel = false, offer = false;   // offer: UPDATE FROM REMOTE open (58 bit 64, 1.1.0)
   int16_t rsnd = -1, roff = -1;   // roff: byte 63, the remote off command count (0.9.1); -1 = an older main unit   // 0.9.1: byte 62, the remote sound command from the main menu: seq << 1 | value; -1 = an older main unit
   // a run (or a calibration pulse) is on: a press must stop it at once, and the remote must not switch itself off
   bool running() const { return ok && state != IDLE && state != DONE && state != ERROR_; }
@@ -71,7 +71,7 @@ inline bool parseState(const uint8_t* b, size_t len, State& s) {
   if (len < STATE_MIN || b[0] != 1) return false;
   s.ok = true; s.screen = b[1]; s.state = b[4]; s.err = b[5]; s.sndSeq = b[40]; s.sndId = b[41];
   const uint8_t pf = len >= STATE_FULL ? b[58] : 0;
-  s.purgeSel = pf & 2; s.purgeOpen = pf & 4; s.menuSel = pf & 32;
+  s.purgeSel = pf & 2; s.purgeOpen = pf & 4; s.menuSel = pf & 32; s.offer = pf & 64;
   s.rsnd = len >= 63 ? b[62] : -1; s.roff = len >= 64 ? b[63] : -1;
   return true;
 }

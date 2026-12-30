@@ -68,6 +68,7 @@ class MainActivity : Activity(), Ble.Listener {
             background = GradientDrawable().apply { cornerRadius = 20 * dp; setColor(0xFF1C1C1E.toInt()) }
             addView(dot, LinearLayout.LayoutParams((8 * dp).toInt(), (8 * dp).toInt()).apply { marginEnd = (8 * dp).toInt() })
             addView(status)
+            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, UpdatesActivity::class.java)) }   // 1.1.0: Versions and updates
         }
         val stage = FrameLayout(this).apply {
             addView(home, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))

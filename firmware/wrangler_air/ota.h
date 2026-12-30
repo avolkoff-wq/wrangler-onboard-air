@@ -18,9 +18,10 @@ inline void wdtFeed() { if (esp_task_wdt_status(NULL) == ESP_OK) esp_task_wdt_re
 
 class Ota {
  public:
-  void start(const bool* psi = nullptr, const char* pass = nullptr) {
+  // timeoutMs: the access point closes after this long without a request (1.1.0: 2 min for an UPDATE FROM REMOTE)
+  void start(const bool* psi = nullptr, const char* pass = nullptr, uint32_t timeoutMs = WIFI_TIMEOUT_MS) {
     if (running_) return;
-    psi_ = psi;
+    psi_ = psi; timeout_ = timeoutMs;
     lastActivity_ = millis();
     digitalWrite(PIN_K1, LOW); if (PIN_K4 >= 0) digitalWrite(PIN_K4, LOW);   // outputs off for the whole update
     WiFi.mode(WIFI_AP);
@@ -128,7 +129,7 @@ class Ota {
   void update() {
     if (!running_) return;
     server_.handleClient();
-    if (millis() - lastActivity_ > WIFI_TIMEOUT_MS) {
+    if (millis() - lastActivity_ > timeout_) {
       wlog::ev("WIFI", "timeout=1;");
       stop();
     }
@@ -138,7 +139,7 @@ class Ota {
 
  private:
   static constexpr uint32_t WIFI_TIMEOUT_MS = 10UL * 60UL * 1000UL;  // 10 min inactivity
-  uint32_t lastActivity_ = 0;
+  uint32_t lastActivity_ = 0, timeout_ = WIFI_TIMEOUT_MS;
   // file names are r<boot>_<n>.csv: nothing else is served
   static bool validId(const String& id) {
     if (id.length() < 6 || id[0] != 'r' || !id.endsWith(".csv")) return false;

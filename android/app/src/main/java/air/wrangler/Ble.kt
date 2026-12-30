@@ -51,7 +51,8 @@ class Ble(private val ctx: Context, private val listener: Listener) {
                      // the CLEAN FILTERS note, the wheels of CUSTOM, the engine line while armed (1 off, 2 no voltage, 3 on?)
                      val purgeAvail: Boolean = false, val purge: Boolean = false, val purgeOpen: Boolean = false, val purgeSpent: Boolean = false,
                      val filters: Boolean = false, val purgeLeft: Int = 0, val wheels: Int = 4, val engLine: Int = 0,
-                     val menuSel: Boolean = false) {   // 0.9.0: the MENU card of the main carousel is chosen
+                     val menuSel: Boolean = false,      // 0.9.0: the MENU card of the main carousel is chosen
+                     val offer: Boolean = false) {      // 1.1.0: the update offer is open (STATE 58 bit 64): OTAKEY holds the one-time key
         /** a run is on: SETTLE .. VENT, and PROBE (9, firmware 0.8.3) */
         val running get() = state in 1..6 || state == 9
     }
@@ -61,8 +62,10 @@ class Ble(private val ctx: Context, private val listener: Listener) {
         val STATE: UUID = UUID.fromString("7a1f0002-5c0e-4b6a-9d2f-57a1e5a1c0de")
         val INPUT: UUID = UUID.fromString("7a1f0003-5c0e-4b6a-9d2f-57a1e5a1c0de")
         val SCREEN: UUID = UUID.fromString("7a1f0004-5c0e-4b6a-9d2f-57a1e5a1c0de")
+        val OTAKEY: UUID = UUID.fromString("7a1f0005-5c0e-4b6a-9d2f-57a1e5a1c0de")   // 1.1.0: "WA1\n<ssid>\n<password>\n<version>", bonded links only
         val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         const val LEFT = 1; const val RIGHT = 2; const val PRESS = 3; const val MID = 4; const val HOLD = 5; const val BACK = 6; const val PURGE_HELD = 7; const val PURGE_OFF = 8; const val ICONS = 9
+        const val OFFER_NO = 13; const val OFFER_GO = 14; const val OFFER_ASK = 15   // 1.1.0: update the main unit from the phone
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -93,6 +96,15 @@ class Ble(private val ctx: Context, private val listener: Listener) {
         main.removeCallbacksAndMessages(null)
         gatt?.disconnect(); gatt?.close(); gatt = null
         ready = false; ops.clear(); busy = false; chunks.clear()
+    }
+
+    /** 1.1.0: read OTAKEY (the main unit's version, and the one-time Wi-Fi key while the update offer is open) */
+    private var otaKeyCb: ((String?) -> Unit)? = null
+    fun readOtaKey(cb: (String?) -> Unit) {
+        val g = gatt; val c = g?.getService(SVC)?.getCharacteristic(OTAKEY)
+        if (g == null || !ready || c == null) { cb(null); return }
+        otaKeyCb = cb
+        enqueue { if (!g.readCharacteristic(c)) { otaKeyCb?.invoke(null); otaKeyCb = null; done() } }
     }
 
     /** one knob / button event to the DinMeter */
@@ -244,6 +256,7 @@ class Ble(private val ctx: Context, private val listener: Listener) {
     private fun handle(id: UUID, v: ByteArray) {
         when (id) {
             STATE -> if (v.size >= 34) listener.onState(decodeState(v))
+            OTAKEY -> { val cb = otaKeyCb; otaKeyCb = null; cb?.invoke(String(v)) }
             SCREEN -> if (v.size >= 3) {
                 val fid = v[0].toInt() and 0xFF; val idx = v[1].toInt() and 0xFF; val cnt = v[2].toInt() and 0xFF
                 if (cnt == 0 || idx >= cnt) return
@@ -278,7 +291,7 @@ class Ble(private val ctx: Context, private val listener: Listener) {
             fl and 128 != 0, if (b.size >= 58) FloatArray(8) { s16(42 + 2 * it) / 1000f } else null,
             f2 and 1 != 0, f2 and 2 != 0, f2 and 4 != 0, f2 and 8 != 0, f2 and 16 != 0,
             if (b.size >= 62) u8(59) else 0, if (b.size >= 62) u8(60) else 4, if (b.size >= 62) u8(61) else 0,
-            f2 and 32 != 0)
+            f2 and 32 != 0, f2 and 64 != 0)
     }
 
     private fun status(t: String) = listener.onStatus(t)

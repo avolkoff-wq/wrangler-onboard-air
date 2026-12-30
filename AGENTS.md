@@ -30,14 +30,17 @@ in the READMEs keep working:
 | `wrangler_air_full.bin` | bootloader + partitions + app, flash at 0x0 |
 | `wrangler_air.bin` | app only, OTA / flash at 0x10000 |
 | `WranglerAir.apk` | Android app, signed with the Mac debug key (build only on the Mac) |
-| `wrangler_remote.bin` | the remote (second DinMeter), app only, flash at 0x10000 |
+| `wrangler_remote_full.bin` | the remote, bootloader + its own partitions (`partitions_remote.csv`) + app, flash at 0x0 |
+| `wrangler_remote.bin` | the remote, app only, flash at 0x10000 or its own update |
+| `manifest.txt` | `python3 tools/make_manifest.py` after building all three: version, size and SHA-256 of each file; the remote and the app update from it |
 
 New version (commit and push the source first, then):
 
 ```
 gh release create v1.0.0 --target main --title "Wrangler Air 1.0.0" \
   --notes "what changed" \
-  firmware/bin/wrangler_air_full.bin firmware/bin/wrangler_air.bin firmware/bin/wrangler_remote.bin android/bin/WranglerAir.apk
+  firmware/bin/wrangler_air_full.bin firmware/bin/wrangler_air.bin firmware/bin/wrangler_remote_full.bin \
+  firmware/bin/wrangler_remote.bin android/bin/WranglerAir.apk firmware/bin/manifest.txt
 ```
 
 A change in only one of the three still gets a new number for all three and a new release with all four assets

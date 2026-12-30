@@ -8,7 +8,7 @@
 
 namespace lmenu {
 
-enum Entry : uint8_t { FLIP, SOUND, AUTOOFF, FORGET, OFF, BACK, N };
+enum Entry : uint8_t { FLIP, SOUND, AUTOOFF, WIFI, UPDATE, PHONE, FORGET, OFF, BACK, N };   // PHONE: PHONE UPDATE (rota.h)   // 1.1.0: HOME WIFI, CHECK UPDATE (rota.h)
 constexpr uint16_t CARD = 0x18E3;   // rgb(28, 28, 30), the main unit's card grey
 constexpr uint8_t ID = 100;         // card ids 100.. (the main unit's frames use 1..60, the remote forgets them without a link)
 struct R { int x, y, w, h; };
@@ -60,6 +60,8 @@ inline void icon(uint8_t e, int x, int y, int s, uint8_t tag) { add(fx::ICON, x,
 inline uint16_t color(uint8_t e, bool bound) {
   switch (e) {
     case FLIP: case SOUND: case AUTOOFF: return render::rgb(255, 176, 32);     // the main unit's SETUP amber
+    case WIFI: return render::rgb(91, 140, 255);                                // CONNECT blue
+    case UPDATE: case PHONE: return render::rgb(95, 208, 104);
     case FORGET: return bound ? render::rgb(255, 106, 74) : render::rgb(110, 110, 110);
     case OFF: return render::rgb(255, 69, 58);
     default: return render::rgb(200, 200, 200);
@@ -92,6 +94,19 @@ inline void drawIcon(uint8_t e, float ox, float oy, float s, bool on, bool bound
       L({8, 19, 16, 19, 26, 10, 26, 38, 16, 29, 8, 29, 8, 19});
       if (on) { arc(26, 24, 9, 300, 420); arc(26, 24, 16, 300, 420); } else { L({32, 17, 44, 31}); L({44, 17, 32, 31}); }
       break;
+    case WIFI:     // the Wi-Fi fan
+      arc(24, 36, 26, 225, 315); arc(24, 36, 17, 225, 315); arc(24, 36, 8, 225, 315);
+      ::canvas.fillSmoothCircle(lroundf(X(24)), lroundf(Y(37)), max(1L, lroundf(3 * k)), c);
+      break;
+    case UPDATE:   // a cloud and an arrow down out of it
+      arc(17, 20, 7, 150, 300); arc(28, 17, 9, 200, 340); arc(35, 23, 6, 270, 450); L({11, 26, 37, 26});
+      L({24, 22, 24, 42}); L({17, 35, 24, 42, 31, 35});
+      break;
+    case PHONE:    // a phone and an arrow from it
+      ::canvas.fillSmoothRoundRect(lroundf(X(8)), lroundf(Y(6)), lroundf(16 * k), lroundf(34 * k), lroundf(3 * k), c);
+      ::canvas.fillRect(lroundf(X(11)), lroundf(Y(10)), lroundf(10 * k), lroundf(22 * k), CARD);
+      L({27, 24, 42, 24}); L({36, 18, 42, 24, 36, 30});
+      break;
     case AUTOOFF:  // a clock
       arc(24, 26, 16, 0, 360); L({24, 26, 24, 16}); L({24, 26, 31, 30}); L({18, 5, 30, 5});
       break;
@@ -110,7 +125,7 @@ inline void drawIcon(uint8_t e, float ox, float oy, float s, bool on, bool bound
 // ---------- one menu frame ----------
 inline const char* label(uint8_t e, bool armed) {
   switch (e) {
-    case FLIP: return "FLIP SCREEN"; case SOUND: return "SOUND"; case AUTOOFF: return "AUTO OFF"; case FORGET: return armed ? "PRESS AGAIN" : "FORGET MAIN UNIT";
+    case FLIP: return "FLIP SCREEN"; case SOUND: return "SOUND"; case AUTOOFF: return "AUTO OFF"; case WIFI: return "HOME WIFI"; case UPDATE: return "CHECK UPDATE"; case PHONE: return "PHONE UPDATE"; case FORGET: return armed ? "PRESS AGAIN" : "FORGET MAIN UNIT";
     case OFF: return "SWITCH OFF"; default: return "BACK";
   }
 }
@@ -124,13 +139,13 @@ inline void split2(const String& t, String& a, String& b) {
   }
 }
 inline const char* shortLabel(uint8_t e) {
-  switch (e) { case FLIP: return "FLIP"; case SOUND: return "SOUND"; case AUTOOFF: return "TIMER"; case FORGET: return "FORGET"; case OFF: return "OFF"; default: return "BACK"; }
+  switch (e) { case FLIP: return "FLIP"; case SOUND: return "SOUND"; case AUTOOFF: return "TIMER"; case WIFI: return "WIFI"; case UPDATE: return "UPDATE"; case PHONE: return "PHONE"; case FORGET: return "FORGET"; case OFF: return "OFF"; default: return "BACK"; }
 }
 
 // pos = the chosen entry; flip / snd = the two switches; bound = a main unit is remembered; armed = FORGET waits for
 // the second press. Builds the rest layout, starts the glide of what moved, draws it as it is now.
-// offMin = AUTO OFF without a link, minutes
-inline void draw(bool wide, int pos, bool flip, bool snd, int offMin, bool bound, bool armed, bool pressed, uint32_t now) {
+// offMin = AUTO OFF without a link, minutes; wifiVal / updVal the values on HOME WIFI and CHECK UPDATE
+inline void draw(bool wide, int pos, bool flip, bool snd, int offMin, const String& wifiVal, const String& updVal, bool bound, bool armed, bool pressed, uint32_t now) {
   using namespace render;
   const Font F_TEXT = &fonts::FreeSansBold9pt7b, F_MID = &fonts::FreeSansBold12pt7b, F_LARGE = &fonts::FreeSansBold18pt7b;
   const uint16_t grey = rgb(200, 200, 200);
@@ -182,7 +197,10 @@ inline void draw(bool wide, int pos, bool flip, bool snd, int offMin, bool bound
         rrect(px, vb - ph, pw, ph, 9, on ? rgb(48, 209, 88) : rgb(72, 72, 74), ch);
         text(on ? "ON" : "OFF", px + pw / 2, vb - ph / 2, F_TEXT, TFT_WHITE, middle_center, ch);
       } else if (e == FORGET && !bound) text("NONE BOUND", s.x + s.w - 8, s.y + s.h - 3, F_TEXT, grey, bottom_right, ch);
-      else if (e == AUTOOFF) text(String(offMin) + " MIN", s.x + s.w - 8, s.y + s.h - 3, F_MID, grey, bottom_right, ch);
+      else if (e == AUTOOFF || e == WIFI || e == UPDATE) {
+        const String v = e == AUTOOFF ? String(offMin) + " MIN" : e == WIFI ? wifiVal : updVal;
+        canvas.setFont(F_MID); text(v, s.x + s.w - 8, s.y + s.h - 3, canvas.textWidth(v) <= s.w - 76 ? F_MID : F_TEXT, grey, bottom_right, ch);
+      }
     } else {
       icon(e, s.x + (s.w - 54) / 2, s.y + 5, 54, ch);
       const int textW = s.w - 8;
@@ -197,7 +215,10 @@ inline void draw(bool wide, int pos, bool flip, bool snd, int offMin, bool bound
         const int pw = 48, ph = 21, px = s.x + (s.w - pw) / 2, vy = s.y + s.h - 6;
         rrect(px, vy - ph, pw, ph, 10, on ? rgb(48, 209, 88) : rgb(72, 72, 74), ch);
         text(on ? "ON" : "OFF", px + pw / 2, vy - ph / 2, F_TEXT, TFT_WHITE, middle_center, ch);
-      } else if (e == AUTOOFF) text(String(offMin) + " MIN", s.x + s.w / 2, s.y + s.h - 6, F_TEXT, grey, bottom_center, ch);
+      } else if (e == AUTOOFF || e == WIFI || e == UPDATE) {
+        const String v = e == AUTOOFF ? String(offMin) + " MIN" : e == WIFI ? wifiVal : updVal;
+        canvas.setFont(F_TEXT); text(v, s.x + s.w / 2, s.y + s.h - 6, canvas.textWidth(v) <= s.w - 8 ? F_TEXT : &fonts::Font2, grey, bottom_center, ch);
+      }
     }
   }
   tw.frame(F, now);
@@ -276,6 +297,27 @@ inline void waitScreen(bool wide, Wait w, const String& hint, bool hintWarn, uin
       textAt(hint.substring(sp + 3), hintR.x + hintR.w / 2, hintR.y + 30, &fonts::Font2, hintWarn ? orange : grey, middle_center);
     } else textAt(hint, hintR.x + hintR.w / 2, hintR.y + hintR.h / 2, &fonts::Font2, hintWarn ? orange : grey, middle_center);
   }
+}
+
+// 1.1.0: a long job (home Wi-Fi page, download, push into the main unit): one card, the title, a line, a bar
+inline void progressScreen(bool wide, const char* title, const String& line, float frac, const String& hint) {
+  using namespace render;
+  M5Canvas& g = ::canvas;
+  g.fillSprite(TFT_BLACK);
+  const R card = wide ? R{4, 4, 232, 100} : R{4, 4, 127, 186};
+  const R hintR = wide ? R{4, 108, 232, 24} : R{4, 194, 127, 42};
+  g.fillSmoothRoundRect(card.x, card.y, card.w, card.h, 12, CARD);
+  g.fillSmoothRoundRect(hintR.x, hintR.y, hintR.w, hintR.h, 8, CARD);
+  const int cx = card.x + card.w / 2;
+  g.setFont(&fonts::FreeSansBold12pt7b);
+  textAt(title, cx, card.y + 12, g.textWidth(title) <= card.w - 12 ? (Font)&fonts::FreeSansBold12pt7b : (Font)&fonts::FreeSansBold9pt7b, TFT_WHITE, top_center);
+  g.setFont(&fonts::FreeSansBold9pt7b);
+  textAt(line, cx, card.y + card.h / 2 + 4, g.textWidth(line) <= card.w - 12 ? (Font)&fonts::FreeSansBold9pt7b : (Font)&fonts::Font2, rgb(200, 200, 200), middle_center);
+  const int bx = card.x + 12, bw = card.w - 24, by = card.y + card.h - 22;
+  g.fillRoundRect(bx, by, bw, 8, 4, rgb(60, 60, 64));
+  if (frac >= 0) g.fillRoundRect(bx, by, max(8, (int)(bw * min(frac, 1.0f))), 8, 4, rgb(48, 209, 88));
+  else { const int w = bw / 4, x = bx + (int)((millis() % 1200) / 1200.0f * (bw - w)); g.fillRoundRect(x, by, w, 8, 4, rgb(91, 140, 255)); }
+  textAt(hint, hintR.x + hintR.w / 2, hintR.y + hintR.h / 2, &fonts::Font2, rgb(200, 200, 200), middle_center);
 }
 
 // the power off: the power sign in red over OFF

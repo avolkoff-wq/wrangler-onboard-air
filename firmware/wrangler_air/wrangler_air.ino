@@ -72,27 +72,28 @@ Guards guards; // idle safety checks: VALVE CHECK, PUMP CHECK, battery guard (gu
 M5Canvas canvas(&M5.Display);
 
 enum IdleDir { D_UP, D_DOWN, D_OK, D_ABOVE, D_DEAD };   // what a start would do from the idle screen
-enum class Screen { MAIN, MENU, EDIT, CAL, OTA, VERSION, SENSOR, CUSTOM, LEARN_PICK, LEARN_CONF, LEARN_MSG, HOURS, HOURS_CONF, OUT_TEST, WIFI_PASS, BT, PRESET_EDIT };
+enum class Screen { MAIN, MENU, EDIT, CAL, OTA, VERSION, SENSOR, CUSTOM, LEARN_PICK, LEARN_CONF, LEARN_MSG, HOURS, HOURS_CONF, OUT_TEST, WIFI_PASS, BT, PRESET_EDIT, RUPD };   // 1.1.0: RUPD = UPDATE FROM REMOTE
 int presetIdx = 0; float presetEdit = 0;   // menu PRESETS: the preset being set and its value (bar)
 uint32_t presetResetArm = 0;               // RESET ALL: two presses within 3 s
 int btPos = 0; uint32_t btForgetArm = 0;   // menu BLUETOOTH
+uint32_t rupdT = 0; String rupdMsg; bool otaRemote = false, rupdPhone = false;   // 1.1.0: UPDATE FROM REMOTE (offer time, result, the OTA screen shows the remote upload)
 Screen screen = Screen::MAIN;
 int menuPos = 0;
 enum MenuItem { M_CAL, M_LEARN, M_SENSOR, M_OUTPUT, M_DEMO, M_UNITS, M_TYRE, M_OFFSET, M_OFFMAX, M_SETTLE, M_VALVE, M_VSTUCK, M_PSTUCK, M_VCHECK, M_VTRIM, M_ECONF, M_WDOG, M_SCREEN, M_RESET, M_UPDATE, M_WIFIPASS, M_BT, M_VERSION, M_HOURS, M_EXIT,
-  M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET, M_ENGV, M_HOSECHK, M_RUNCHK, M_SOUND, M_RSOUND, M_ROFF, M_COUNT };   // 0.9.1: SOUND, REMOTE SOUND, REMOTE OFF   // 0.8.3: HOSE CHECK, RUN CHECK   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
+  M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET, M_ENGV, M_HOSECHK, M_RUNCHK, M_SOUND, M_RSOUND, M_ROFF, M_RUPDATE, M_COUNT };   // 1.1.0: UPDATE FROM REMOTE   // 0.9.1: SOUND, REMOTE SOUND, REMOTE OFF   // 0.8.3: HOSE CHECK, RUN CHECK   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
 // 0.7.2, owner: names that explain themselves (labels only, NVS keys unchanged); same order as MenuItem
 const char* const MENU[] = {"CALIBRATE GAUGE", "LEARN TEST", "SENSOR LIVE", "OUTPUT TEST", "DEMO MODE", "UNITS", "TYRE",
   "FLOW OFFSET", "OFFSET LIMIT", "SETTLE TIME", "VALVE FITTED", "STUCK VALVE ALARM", "STUCK PUMP ALARM", "READ AUX1 VOLTS",
   "AUX1 VOLT TRIM", "ASK IF ENGINE OFF", "HANG RESTART", "SCREEN", "FORGET LEARNING", "WIFI UPDATE + LOG", "WIFI PASSWORD",
   "BLUETOOTH", "VERSION + VALUES", "COMPRESSOR HOURS", "EXIT",
-  "", "", "", "", "", "", "", "", "RESET ALL", "ENGINE ON VOLTS", "HOSE CHECK", "RUN CHECK", "SOUND", "REMOTE SOUND", "REMOTE OFF"};   // preset rows are named from PRESETS (ui_screens.h menuRow)
+  "", "", "", "", "", "", "", "", "RESET ALL", "ENGINE ON VOLTS", "HOSE CHECK", "RUN CHECK", "SOUND", "REMOTE SOUND", "REMOTE OFF", "UPDATE FROM REMOTE"};   // preset rows are named from PRESETS (ui_screens.h menuRow)
 const int MENU_N = sizeof(MENU) / sizeof(MENU[0]);
 // 0.7.2, owner: the menu in groups. Top level: TYRE (changed often), five groups, EXIT. In a group the last entry is BACK.
 // Entry codes: >= 0 a MenuItem, -1 BACK, <= -2 group (-2 - index). Hold leaves the menu from any level.
 struct MenuGroup { const char* name; const int8_t* items; int n; };
 const int8_t G_SETUP[]   = {M_CAL, M_LEARN, M_UNITS, M_SCREEN, M_SOUND, M_RSOUND, M_DEMO};
 const int8_t G_SERVICE[] = {M_SENSOR, M_OUTPUT, M_HOURS, M_RESET, M_VERSION};
-const int8_t G_CONNECT[] = {M_BT, M_ROFF, M_UPDATE, M_WIFIPASS};
+const int8_t G_CONNECT[] = {M_BT, M_ROFF, M_RUPDATE, M_UPDATE, M_WIFIPASS};
 const int8_t G_ALARMS[]  = {M_VALVE, M_HOSECHK, M_RUNCHK, M_VSTUCK, M_PSTUCK, M_VCHECK, M_ECONF, M_ENGV, M_WDOG, M_VTRIM};
 const int8_t G_TUNING[]  = {M_OFFSET, M_OFFMAX, M_SETTLE};
 const int8_t G_PRESETS[] = {M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET};
@@ -629,6 +630,10 @@ void menuSelect(int e) {
             if (settings.wdog) esp_task_wdt_add(NULL); else esp_task_wdt_delete(NULL);
             wlog::ev("WATCHDOG", wlog::kv("on", String(settings.wdog ? 1 : 0))); break;
           case M_SOUND:   settings.snd = (settings.snd + 1) % 3; settings.save(); break;
+          case M_RUPDATE:   // 1.1.0: offer the remote to push the main firmware it carries; never during a run
+            if (ble::remoteSound() < 0 || pump.busy() || pump.pulsing() || cal.active()) sound::refuse();
+            else { ble::offerStart(); rupdT = millis(); rupdMsg = ""; rupdPhone = false; screen = Screen::RUPD; wlog::ev("OTA_REMOTE", "offer=1;"); }
+            break;
           case M_ROFF:    if (ble::remoteSound() < 0) sound::refuse(); else { ble::roffSeq = (ble::roffSeq + 1) & 0xFF; ble::remoteSnd = -1; beep(); } break;   // the remote goes off
           case M_RSOUND:  if (ble::remoteSound() < 0) sound::refuse(); else ble::remoteSoundSet(!ble::remoteSound()); break;   // no remote on the link: refused
           case M_SCREEN:  settings.rot = (settings.rot + 1) % 4; settings.save(); applyRotation(); break;
@@ -758,6 +763,13 @@ void loop() {
   if (purgeOpen && (screen != Screen::MAIN || !purgeSel)) { pump.pulseOff(); purgeOpen = false; }
   if (screen != Screen::MAIN || !purgeSel) input::phoneHold(false);
 
+  // 1.1.0: the phone asks to update this unit (INPUT 15): the same offer as UPDATE FROM REMOTE, only on the idle main screen
+  if (ble::offerAsked) {
+    ble::offerAsked = false;
+    if (screen == Screen::MAIN && pump.state() == PState::IDLE && !pump.pulsing() && !cal.active()) {
+      ble::offerStart(); rupdT = millis(); rupdMsg = ""; rupdPhone = true; screen = Screen::RUPD; wlog::ev("OTA_PHONE", "offer=1;");
+    } else sound::refuse();
+  }
   switch (screen) {
     case Screen::MAIN: {
       updateNoAir();
@@ -960,11 +972,26 @@ void loop() {
       if (!cal.active()) screen = Screen::MAIN; else drawCal();
       break;
 
+    case Screen::RUPD:   // 1.1.0: UPDATE FROM REMOTE: the remote has the key (OTAKEY) and answers 13 / 14
+      if (b == input::Btn::LONG || (b == input::Btn::SHORT && rupdMsg.length())) { ble::offerStop(); screen = Screen::MENU; break; }
+      if (!rupdMsg.length()) {
+        if (ble::offerReply == 1) {             // go: Bluetooth off, the access point with the one-time password, one upload
+          wlog::ev("OTA_REMOTE", "go=1;");
+          pump.stop(); otaRemote = true; ble::offerStop(); ble::end();
+          ota.start(&settings.psi, ble::offerPass, 120000UL);
+          screen = Screen::OTA; break;
+        }
+        if (ble::offerReply == 0) { ble::offerStop(); rupdMsg = rupdPhone ? "CANCELLED ON THE PHONE" : "THE REMOTE HAS NOTHING NEWER"; wlog::ev("OTA_REMOTE", "none=1;"); }
+        else if (millis() - rupdT > (rupdPhone ? 30000UL : 10000UL)) { ble::offerStop(); rupdMsg = rupdPhone ? "NO ANSWER FROM THE PHONE" : "NO ANSWER FROM THE REMOTE"; wlog::ev("OTA_REMOTE", "noanswer=1;"); }
+      }
+      drawRupd(rupdMsg);
+      break;
+
     case Screen::OTA:
       if (b == input::Btn::LONG) { ota.stop(); screen = Screen::MAIN; }
       else if (!ota.running()) screen = Screen::MAIN;                  // Wi-Fi switched itself off after 10 min without requests
       else drawOta();
-      if (screen != Screen::OTA && settings.bt) ble::begin();          // BLE back after the Wi-Fi session
+      if (screen != Screen::OTA) { otaRemote = false; if (settings.bt) ble::begin(); }   // BLE back after the Wi-Fi session
       break;
 
     case Screen::BT:   // menu BLUETOOTH: [x] BT ON / PAIR A PHONE / BIND REMOTE / FORGET ALL / BACK

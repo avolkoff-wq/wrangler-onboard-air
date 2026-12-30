@@ -113,7 +113,7 @@ inline void startScan() {
   s->start(0, false, true);                                        // until found
 }
 inline void begin() {
-  mux = xSemaphoreCreateMutex();
+  if (!mux) mux = xSemaphoreCreateMutex();   // begin again after end() (an update): the same mutex
   NimBLEDevice::init("WranglerAirRemote");
   NimBLEDevice::setMTU(517);
   NimBLEDevice::setSecurityAuth(true, true, true);                 // bond, MITM (passkey), secure connections: as the main unit asks
@@ -156,6 +156,20 @@ inline bool connectNow() {
   if (!sc->subscribe(true, onScreen) || !stc->subscribe(true, onState)) { why = Why::LOST; client->disconnect(); return false; }
   if (!bound || !(boundAddr == foundAddr)) saveBound(foundAddr);
   st = St::LINKED; why = Why::NONE; linkedAt = millis();
+  return true;
+}
+
+// 1.1.0: the main unit's OTAKEY ("WA1\n<ssid>\n<password>\n<version>"), readable on our encrypted link only
+inline bool readKey(String& ssid, String& pass, String& ver) {
+  if (st != St::LINKED || !client) return false;
+  NimBLERemoteService* svc = client->getService(SVC_UUID);
+  NimBLERemoteCharacteristic* k = svc ? svc->getCharacteristic(OTAKEY_UUID) : nullptr;
+  if (!k) return false;                                             // a main unit before 1.1.0
+  const std::string v = k->readValue();
+  String s(v.c_str()), part[4]; int n = 0, i = 0;
+  while (n < 4) { const int e = s.indexOf('\n', i); part[n++] = e < 0 ? s.substring(i) : s.substring(i, e); if (e < 0) break; i = e + 1; }
+  if (part[0] != "WA1") return false;
+  ssid = part[1]; pass = part[2]; ver = part[3];
   return true;
 }
 

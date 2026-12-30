@@ -8,6 +8,11 @@
 //                         7 = PURGE held (repeated every 200 ms, input.h phoneHold), 8 = PURGE released (0.8.5; without a response since 0.8.7),
 //                         9 = send the preset icon again
 //                         10 / 11 = the remote reports its own sound OFF / ON (0.9.1: on link, every 5 s, after a change)
+//                         13 / 14 = the answer to UPDATE FROM REMOTE: nothing newer / go (1.1.0)
+//                         15 = the phone asks for the same offer itself (app: Versions > update the main unit, 1.1.0)
+//   OTAKEY  7a1f0005-...  read, encrypted + authenticated only (a bonded remote or phone), 1.1.0: while the offer of
+//                         UPDATE FROM REMOTE is open (STATE 58 bit 64) "WA1\n<ssid>\n<one-time password>\n<version>",
+//                         else the same with the two middle lines empty
 //                         SCREEN also carries 'M' blobs: the current menu level as a list (0.7.3)
 //   SCREEN  7a1f0004-...  notify, open: the display list of the current screen (dlist.h), sent in chunks
 //                         [frame id, chunk index, chunk count] + up to MTU - 6 bytes; the phone joins them by frame id
@@ -31,6 +36,7 @@ constexpr char SVC_UUID[]   = "7a1f0001-5c0e-4b6a-9d2f-57a1e5a1c0de";
 constexpr char STATE_UUID[] = "7a1f0002-5c0e-4b6a-9d2f-57a1e5a1c0de";
 constexpr char INPUT_UUID[] = "7a1f0003-5c0e-4b6a-9d2f-57a1e5a1c0de";
 constexpr char SCREEN_UUID[] = "7a1f0004-5c0e-4b6a-9d2f-57a1e5a1c0de";
+constexpr char OTAKEY_UUID[] = "7a1f0005-5c0e-4b6a-9d2f-57a1e5a1c0de";
 constexpr uint32_t SCREEN_MS = 150, SCREEN_IDLE_MS = 2000;   // a changed screen at most every 150 ms, an unchanged one every 2 s
 constexpr uint32_t PAIR_MS = 60000, NOTIFY_MS = 200, NOTIFY_IDLE_MS = 1000;
 constexpr uint8_t PROTO = 1;
@@ -53,6 +59,25 @@ inline volatile int8_t remoteSnd = -1; inline volatile uint32_t remoteSndAt = 0;
 inline uint8_t rsndSeq = 0; inline bool rsndWant = true;
 // CONNECT > REMOTE OFF: STATE byte 63 counts the presses; the remote switches off on a change (not on its first STATE)
 inline uint8_t roffSeq = 0;
+// 1.1.0, owner: the remote brings the main firmware (from GitHub) and pushes it. CONNECT > UPDATE FROM REMOTE opens the
+// offer: a one-time Wi-Fi password in OTAKEY (bonded, encrypted links only), STATE 58 bit 64. The remote compares the
+// version and answers INPUT 13 (nothing newer) or 14 (go); on 14 the main unit drops Bluetooth and opens its access point
+// with that password for one upload (ota.h). Wi-Fi and Bluetooth are never on together here.
+inline NimBLECharacteristic* otaKeyCh = nullptr;
+inline bool offerOpen = false; inline volatile int8_t offerReply = -1;   // -1 none yet, 0 nothing newer, 1 go
+inline volatile bool offerAsked = false;   // INPUT 15: the phone wants the offer (loop() opens it when idle)
+inline char offerPass[13] = "";
+inline void otaKeySet() {
+  if (!otaKeyCh) return;
+  const String v = String("WA1\n") + (offerOpen ? OTA_SSID : "") + "\n" + (offerOpen ? offerPass : "") + "\n" + FW_VERSION;
+  otaKeyCh->setValue((const uint8_t*)v.c_str(), v.length());
+}
+inline void offerStart() {
+  static const char A[] = "abcdefghijkmnpqrstuvwxyz23456789";
+  for (int i = 0; i < 12; i++) offerPass[i] = A[esp_random() % (sizeof A - 1)];
+  offerPass[12] = 0; offerOpen = true; offerReply = -1; otaKeySet();
+}
+inline void offerStop() { offerOpen = false; otaKeySet(); }
 constexpr uint32_t RSND_FRESH_MS = 12000;
 inline int remoteSound() { return remoteSnd >= 0 && millis() - remoteSndAt < RSND_FRESH_MS ? remoteSnd : -1; }   // -1 no remote
 inline void remoteSoundSet(bool v) { rsndWant = v; rsndSeq = (rsndSeq + 1) & 0x7F; remoteSnd = v; remoteSndAt = millis(); }
@@ -81,7 +106,7 @@ inline size_t pack(const UiSnapshot& u, uint8_t* b) {
   p16(36, lroundf(u.customEdit * 1000)); b[38] = u.customStep; b[39] = u.customWheels;   // CUSTOM editor (0.7.4)
   b[40] = g_sndSeq; b[41] = g_sndId;   // the last sound (sound.h mark), for the phone to play too (0.7.6)
   for (int i = 0; i < 8; i++) p16(42 + 2 * i, lroundf(u.presets[i] * 1000));   // the preset table (0.8.0)
-  b[58] = (u.purgeAvail ? 1 : 0) | (u.purgeSel ? 2 : 0) | (u.purgeOpen ? 4 : 0) | (u.purgeSpent ? 8 : 0) | (u.filters ? 16 : 0) | (u.menuSel ? 32 : 0);
+  b[58] = (u.purgeAvail ? 1 : 0) | (u.purgeSel ? 2 : 0) | (u.purgeOpen ? 4 : 0) | (u.purgeSpent ? 8 : 0) | (u.filters ? 16 : 0) | (u.menuSel ? 32 : 0) | (offerOpen ? 64 : 0);
   b[59] = u.purgeLeft; b[60] = u.wheels; b[61] = u.engLine;
   b[62] = (uint8_t)(rsndSeq << 1 | (rsndWant ? 1 : 0)); b[63] = roffSeq;
   return STATE_N;
@@ -113,6 +138,8 @@ class InputCb : public NimBLECharacteristicCallbacks {
       case 7: input::phoneHold(true);  ok = true; break;                           // PURGE: only acts on that position
       case 8: input::phoneHold(false); ok = true; break;
       case 9: iconReset = true; ok = true; break;                                  // the phone lost an icon: send again
+      case 13: case 14: offerReply = (uint8_t)v[0] - 13; ok = true; break;          // 1.1.0: UPDATE FROM REMOTE answer
+      case 15: offerAsked = true; ok = true; break;                                // 1.1.0: the phone asks for the offer
       case 10: case 11: remoteSnd = (uint8_t)v[0] - 10; remoteSndAt = millis(); ok = true; break;   // the remote's sound
     }
     if (ok) inputs = inputs + 1;
@@ -133,6 +160,8 @@ inline void begin() {
   NimBLECharacteristic* in = svc->createCharacteristic(INPUT_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::WRITE_AUTHEN);
   in->setCallbacks(&inputCb);
   screenCh = svc->createCharacteristic(SCREEN_UUID, NIMBLE_PROPERTY::NOTIFY);
+  otaKeyCh = svc->createCharacteristic(OTAKEY_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC | NIMBLE_PROPERTY::READ_AUTHEN);
+  otaKeySet();
   svc->start();
   NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
   adv->addServiceUUID(SVC_UUID); adv->setName("WranglerAir"); adv->enableScanResponse(true);
@@ -142,7 +171,7 @@ inline void begin() {
 }
 inline void end() {
   if (!on) return;
-  pairUntil = 0; on = false; stateCh = nullptr; screenCh = nullptr; server = nullptr;
+  pairUntil = 0; on = false; stateCh = nullptr; screenCh = nullptr; otaKeyCh = nullptr; server = nullptr; offerOpen = false;
   NimBLEDevice::deinit(true);
   wlog::ev("BT", wlog::kv("on", String(0)));
 }

@@ -2,7 +2,7 @@
 //   power on   hold the knob about a second (bar "HOLD: SWITCH ON"); a short press in a pocket switches it off again
 //   power off  hold the knob 3 s: at 2 s the bar says "RELEASE: MENU", keep holding and the red bar runs to "OFF"
 //   by itself  no main unit for 2 min, or linked and nothing touched for 3 min with no run on
-// USB (115200): id, status, flip, sound, forget, off. `id` answers "REMOTE", so the two DinMeters on one computer are told apart.
+// USB (115200): id, status, flip, sound, rota, check, forget, off. `id` answers "REMOTE", so the two DinMeters on one computer are told apart.
 #include <M5Unified.h>
 #include <Preferences.h>
 #include <esp_mac.h>
@@ -12,6 +12,7 @@
 #include "render.h"
 #include "rsound.h"
 #include "lmenu.h"
+#include "rota.h"
 
 M5Canvas canvas(&M5.Display);
 using render::W; using render::H;
@@ -131,10 +132,82 @@ uint32_t offLeftMs() {            // ms until the automatic off; 0 = none pendin
   return since >= limit ? 1 : limit - since;
 }
 
+// ---------- 1.1.0: updates (rota.h) ----------
+// the knob held 1 s stops a download, the home Wi-Fi page or the wait for the main unit's Wi-Fi
+bool knobCancel() {
+  static uint32_t down = 0;
+  if (!btnPressed()) { down = 0; return false; }
+  if (!down) down = millis();
+  return millis() - down > 1000;
+}
+void showProgress(const char* title, const String& line, float frac) {
+  static uint32_t last = 0;
+  if (frac >= 0 && frac < 1 && millis() - last < 80) return;   // the bar, not every 4 kB
+  last = millis();
+  lmenu::progressScreen(wide, title, line, frac, "HOLD THE KNOB: CANCEL");
+  push();
+}
+void showResult(const char* title, uint32_t ms = 3000) {
+  lmenu::progressScreen(wide, title, rota::lastMsg, -2, "");
+  push(); if (sndOn) sndId(rota::lastMsg.indexOf("FAIL") >= 0 || rota::lastMsg.indexOf("NO ") == 0 ? 11 : 6);
+  const uint32_t t0 = millis(); while (millis() - t0 < ms) { sndUpdate(); delay(10); }
+}
+void homeWifi() {
+  rlink::end(); rota::setupHome(); showResult("HOME WIFI", 2000); rlink::begin(); dirty = true;
+  while (btnPressed()) delay(10);
+}
+// CHECK UPDATE: first the versions (GitHub, this remote, the main unit's file it carries), then a press downloads
+void checkUpdate() {
+  rlink::end();
+  bool self = false;
+  if (rota::check()) {
+    const String line = String("REMOTE " RFW_VERSION "  MAIN FILE ") + (rota::imgVer.length() ? rota::imgVer : String("NONE"));
+    const bool any = rota::needMain() || rota::needSelf();
+    while (btnPressed()) delay(10);
+    lmenu::progressScreen(wide, ("GITHUB " + rota::latest).c_str(), line, any ? -2 : 1, any ? "PRESS: DOWNLOAD   HOLD: BACK" : "UP TO DATE   PRESS: BACK");
+    push();
+    uint32_t t0 = millis(), down = 0; bool go = false;
+    while (millis() - t0 < 60000) {                           // a short press downloads, a hold (or a minute) goes back
+      if (btnPressed()) { if (!down) down = millis(); if (millis() - down > 800) break; }
+      else if (down) { go = any; break; }
+      delay(10);
+    }
+    if (go) self = rota::fetchAll(); else { rota::wifiOff(); rota::lastMsg = "GITHUB " + rota::latest; }
+  }
+  showResult("CHECK UPDATE");
+  if (self) { Serial.println("# restart into the new remote firmware"); ESP.restart(); }
+  rlink::begin(); dirty = true; lastActive = millis();
+  while (btnPressed()) delay(10);
+}
+// PHONE UPDATE: the app uploads the main unit's file and this remote's own (rota.h phoneUpload)
+void phoneUpdate() {
+  rlink::end();
+  const bool self = rota::phoneUpload();
+  showResult("PHONE UPDATE");
+  if (self) { Serial.println("# restart into the new remote firmware"); ESP.restart(); }
+  rlink::begin(); dirty = true; lastActive = millis();
+  while (btnPressed()) delay(10);
+}
+// the main unit opened UPDATE FROM REMOTE: answer 13 (nothing newer) or 14, then push
+void mainOffer() {
+  String ssid, pass, ver;
+  if (!rlink::readKey(ssid, pass, ver) || !ssid.length()) { rlink::send(13, true); return; }
+  Serial.printf("# offer: main %s, carried %s\n", ver.c_str(), rota::imgVer.c_str());
+  if (!rota::haveImage() || !rota::newer(rota::imgVer, ver)) { rlink::send(13, true); return; }
+  rlink::send(14, true); delay(300);
+  rlink::end();
+  rota::push(ssid, pass);
+  Serial.printf("# push: %s\n", rota::lastMsg.c_str());
+  showResult("UPDATE MAIN", 4000);
+  rlink::begin(); dirty = true; lastActive = millis();
+}
+
 void drawWait() {
   if (local == Local::MENU) {
     const uint32_t h = btnBlock ? 0 : btn.held(millis());
-    lmenu::draw(wide, lmPos, flip, sndOn, OFF_MINUTES[offIdx], rlink::bound, forgetArm && millis() - forgetArm < 3000, h > 30 && h < proto::LONG_MS, millis());
+    const String wifiVal = rota::homeSsid.length() ? rota::homeSsid : String("NOT SET");
+    const String updVal = rota::lastMsg.length() ? rota::lastMsg : rota::haveImage() ? "MAIN " + rota::imgVer : String("NOTHING YET");
+    lmenu::draw(wide, lmPos, flip, sndOn, OFF_MINUTES[offIdx], wifiVal, updVal, rlink::bound, forgetArm && millis() - forgetArm < 3000, h > 30 && h < proto::LONG_MS, millis());
     return;
   }
   // 0.2.1, owner "more beauty": the waiting screen as cards, the remote's waves running while it searches
@@ -186,6 +259,8 @@ void usbCommands() {
   } else if (c == "menu" && !rlink::linked()) { local = local == Local::MENU ? Local::WAIT : Local::MENU; lmPos = 0; dirty = true;   // bench: the service menu
   } else if (c == "next" && !rlink::linked() && local == Local::MENU) { lmPos = (lmPos + 1) % LM_N; dirty = true;
   } else if (c.startsWith("wait ")) { waitDemo = c.substring(5).toInt(); if (waitDemo > 4) waitDemo = -1; dirty = true;
+  } else if (c == "rota") { Serial.printf("# rota home=%s image=%s len=%lu ok=%d last=%s\n", rota::homeSsid.c_str(), rota::imgVer.c_str(), (unsigned long)rota::imgLen, rota::imageOk() ? 1 : 0, rota::lastMsg.c_str());
+  } else if (c == "check") { checkUpdate();
   } else if (c == "sound") { sndOn = !sndOn; saveSettings(); sndReportAt = 0; dirty = true; Serial.printf("# sound=%d\n", sndOn);
   } else if (c == "flip") { flip = !flip; saveSettings(); applyRotation(); dirty = true; Serial.printf("# flip=%d\n", flip); }
   else if (c == "forget") { rlink::forget(); haveFrame = false; rlink::startScan(); dirty = true; Serial.println("# forgotten"); }
@@ -211,6 +286,7 @@ void setup() {
   M5.Speaker.setVolume(255);
   M5.Display.setBrightness(BRIGHTNESS);
   loadSettings();
+  rota::load(); rota::progress = showProgress; rota::cancel = knobCancel;
   applyRotation();
   powerOnGate();
   printId("  type id");
@@ -243,6 +319,7 @@ void loop() {
         sndOn = s.rsnd & 1; saveSettings(); sndReportAt = 0; Serial.printf("# sound=%d (main menu)\n", sndOn);
       }
       if (!first && s.roff >= 0 && mst.roff >= 0 && s.roff != mst.roff) { mst = s; powerOff("main menu"); }   // CONNECT > REMOTE OFF
+      if (s.offer && (first || !mst.offer)) { mst = s; mainOffer(); return; }   // 1.1.0: CONNECT > UPDATE FROM REMOTE
       if (!first && s.sndSeq != mst.sndSeq) sndId(s.sndId);         // the main unit's result and error sounds
       if (s.purgeSel != mst.purgeSel || s.purgeOpen != mst.purgeOpen || s.running() != mst.running()) dirty = true;
       mst = s;
@@ -299,6 +376,9 @@ void loop() {
             else if (forgetArm && now - forgetArm < 3000) { rlink::forget(); rlink::startScan(); forgetArm = 0; sndId(5); local = Local::WAIT; }
             else forgetArm = now;
             break;
+          case lmenu::WIFI: homeWifi(); break;
+          case lmenu::UPDATE: checkUpdate(); break;
+          case lmenu::PHONE: phoneUpdate(); break;
           case lmenu::OFF: powerOff("menu"); break;
           default: local = Local::WAIT; break;
         }

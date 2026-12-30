@@ -251,7 +251,7 @@ String shortEntry(int e, const String& label) {
     case M_VALVE: return "VALVE"; case M_HOSECHK: return "HOSES"; case M_RUNCHK: return "RUN CHK"; case M_VSTUCK: return "V ALARM";
     case M_PSTUCK: return "P ALARM"; case M_VCHECK: return "AUX1 V"; case M_ECONF: return "ENGINE?"; case M_ENGV: return "ENG V";
     case M_WDOG: return "WDOG"; case M_VTRIM: return "V TRIM"; case M_OFFSET: return "OFFSET"; case M_OFFMAX: return "LIMIT";
-    case M_SETTLE: return "SETTLE"; case M_PRESET_RESET: return "RESET"; case M_SCREEN: return "SCREEN"; case M_SOUND: return "SOUND"; case M_RSOUND: return "R SOUND"; case M_ROFF: return "R OFF"; case M_UNITS: return "UNITS";
+    case M_SETTLE: return "SETTLE"; case M_PRESET_RESET: return "RESET"; case M_SCREEN: return "SCREEN"; case M_SOUND: return "SOUND"; case M_RSOUND: return "R SOUND"; case M_ROFF: return "R OFF"; case M_RUPDATE: return "R UPDATE"; case M_UNITS: return "UNITS";
     case M_TYRE: return "TYRE"; case M_EXIT: return "EXIT";
     default: break;
   }
@@ -574,7 +574,22 @@ void drawCal() {
   push();
 }
 
+extern bool otaRemote, rupdPhone;
+// 1.1.0: UPDATE FROM REMOTE: asking the remote (it reads the one-time key and compares versions), or why not
+void drawRupd(const String& msg) {
+  const CardBox b = cardScreen(IC_ITEM + M_RUPDATE, rupdPhone ? "UPDATE FROM PHONE" : "UPDATE FROM REMOTE", TFT_CYAN, msg.length() ? "press: back" : "hold: cancel");
+  if (msg.length()) drawLines({ {msg, F_TEXT, TFT_ORANGE, F_SMALL}, {"THIS UNIT " FW_VERSION, F_SMALL, C_LGREY} }, b.top, b.bot);
+  else drawLines({ {rupdPhone ? "WAITING FOR THE PHONE" : "ASKING THE REMOTE", F_TEXT, TFT_WHITE, F_SMALL}, {"THIS UNIT " FW_VERSION, F_SMALL, C_LGREY} }, b.top, b.bot);
+  push();
+}
 void drawOta() {
+  if (otaRemote) {   // the remote uploads into this unit's access point: no password on the screen, the progress
+    const CardBox b = cardScreen(IC_ITEM + M_RUPDATE, rupdPhone ? "UPDATING FROM PHONE" : "UPDATING FROM REMOTE", TFT_CYAN, "hold: cancel");
+    const size_t kb = ota.progress() / 1024;
+    drawLines({ {kb ? String(kb) + " kB" : String(rupdPhone ? "WAITING FOR THE PHONE" : "WAITING FOR THE REMOTE"), F_MID, TFT_GREENYELLOW, F_TEXT},
+                {"outputs off, do not switch off", F_SMALL, C_LGREY, &fonts::Font2} }, b.top, b.bot);
+    push(); return;
+  }
   const CardBox b = cardScreen(IC_ITEM + M_UPDATE, "UPDATE MODE", TFT_CYAN, "hold: exit");
   drawLines({ {"WiFi " OTA_SSID, F_TEXT, TFT_WHITE, F_SMALL},
               {String("pass ") + settings.wifiPass, F_TEXT, TFT_WHITE, F_SMALL},

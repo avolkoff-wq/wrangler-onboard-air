@@ -6,7 +6,7 @@
 
 // owner 30.12: one number for the main unit, the remote and the app (before: remote 0.2.1); they go up together,
 // tools/check_links.py refuses a commit where they differ
-#define RFW_VERSION "1.0.0"
+#define RFW_VERSION "1.1.0"
 
 // ---------- pins (M5Stack DinMeter, StampS3), as the main unit ----------
 constexpr int PIN_ENC_A = 41;
@@ -29,6 +29,9 @@ constexpr char SVC_UUID[]    = "7a1f0001-5c0e-4b6a-9d2f-57a1e5a1c0de";
 constexpr char STATE_UUID[]  = "7a1f0002-5c0e-4b6a-9d2f-57a1e5a1c0de";
 constexpr char INPUT_UUID[]  = "7a1f0003-5c0e-4b6a-9d2f-57a1e5a1c0de";
 constexpr char SCREEN_UUID[] = "7a1f0004-5c0e-4b6a-9d2f-57a1e5a1c0de";
+constexpr char OTAKEY_UUID[] = "7a1f0005-5c0e-4b6a-9d2f-57a1e5a1c0de";   // 1.1.0: the one-time Wi-Fi key of UPDATE FROM REMOTE
+// 1.1.0: where CHECK UPDATE looks (rota.h): the releases of this repository, public
+#define GH_REPO "avolkoff-wq/wrangler-onboard-air"
 // The passkey both ends use while the main unit's BIND REMOTE window is open (main config.h, the same number).
 // It is in a public repository and is NOT a secret: what protects the link is that the window is open for 60 s only,
 // after a choice in the main unit's own menu. Once bonded the two keep their own keys and this number is not used again.

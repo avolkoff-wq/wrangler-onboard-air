@@ -1,0 +1,10 @@
+# 1.1.0: the remote keeps the main unit's firmware (from GitHub) in "mainimg" and updates itself through app0 / app1.
+# nvs stays at 0x9000, so the bond and the settings survive the change (it needs one full USB flash, offset 0x0).
+# Name,   Type, SubType,  Offset,   Size
+nvs,      data, nvs,      0x9000,   0x5000,
+otadata,  data, ota,      0xe000,   0x2000,
+app0,     app,  ota_0,    0x10000,  0x200000,
+app1,     app,  ota_1,    0x210000, 0x200000,
+mainimg,  data, 0x40,     0x410000, 0x300000,
+spiffs,   data, spiffs,   0x710000, 0xE0000,
+coredump, data, coredump, 0x7F0000, 0x10000,
