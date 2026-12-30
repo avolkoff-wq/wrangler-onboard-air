@@ -14,8 +14,10 @@ constexpr int PIN_HOLD  = 46;   // power hold: HIGH = stay on, LOW = the battery
 
 // ---------- power ----------
 constexpr uint32_t ON_HOLD_MS     = 1000;     // after the boot the knob must stay down this long, else off again (pocket presses)
-constexpr uint32_t NO_LINK_OFF_MS = 120000;   // no main unit found for this long: off
-constexpr uint32_t IDLE_OFF_MS    = 180000;   // linked, no run and nobody touched the knob for this long: off
+// 0.2.1, owner: linked to the main unit the remote never switches itself off (the main menu CONNECT > REMOTE OFF, or
+// the knob held 5 s). Without a link it goes off after AUTO OFF minutes (its service menu), 2 by default.
+constexpr uint8_t OFF_MINUTES[] = {1, 2, 5, 10, 30};
+constexpr int OFF_MIN_DEFAULT = 1;   // index: 2 min
 constexpr uint32_t OFF_WARN_MS    = 10000;    // the last seconds before an automatic off are counted down on the screen
 constexpr uint8_t  BRIGHTNESS     = 255;      // full, as the main unit (sunlight)
 

@@ -106,6 +106,8 @@ int main() {
   }
   { uint8_t b[63] = {0}; b[0] = 1; b[62] = 5 << 1 | 1;                       // 0.9.1: REMOTE SOUND, seq 5, wanted on
     proto::State s; CHECK(proto::parseState(b, 63, s) && s.rsnd >> 1 == 5 && (s.rsnd & 1));
+    CHECK(s.roff == -1);
+    uint8_t c[64] = {0}; c[0] = 1; c[63] = 7; CHECK(proto::parseState(c, 64, s) && s.roff == 7);
     proto::State o; CHECK(proto::parseState(b, 58, o) && !o.purgeSel);   // an older main unit, 58 bytes: no PURGE flags
     b[0] = 2; proto::State x; CHECK(!proto::parseState(b, 62, x)); }
   printf("  [%s] STATE fields\n", fails ? "FAIL" : "ok");

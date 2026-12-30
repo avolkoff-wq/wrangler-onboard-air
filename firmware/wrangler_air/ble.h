@@ -51,6 +51,8 @@ inline volatile bool evConn = false, evDisc = false, evPaired = false, evDenied 
 // seq << 1 | wanted value; the remote applies it on a change of seq (not on the first STATE after its connect).
 inline volatile int8_t remoteSnd = -1; inline volatile uint32_t remoteSndAt = 0;
 inline uint8_t rsndSeq = 0; inline bool rsndWant = true;
+// CONNECT > REMOTE OFF: STATE byte 63 counts the presses; the remote switches off on a change (not on its first STATE)
+inline uint8_t roffSeq = 0;
 constexpr uint32_t RSND_FRESH_MS = 12000;
 inline int remoteSound() { return remoteSnd >= 0 && millis() - remoteSndAt < RSND_FRESH_MS ? remoteSnd : -1; }   // -1 no remote
 inline void remoteSoundSet(bool v) { rsndWant = v; rsndSeq = (rsndSeq + 1) & 0x7F; remoteSnd = v; remoteSndAt = millis(); }
@@ -66,7 +68,7 @@ inline int bonds() { return on ? NimBLEDevice::getNumBonds() : 0; }
 // 0.8.0: 42-57 the eight preset pressures of the tyre size in use, mbar; flags bit 7 = PSI on the screen;
 // 0.8.5, 62 bytes: 58 flags PURGE fitted 1, selected 2, valve open 4, release first 8, CLEAN FILTERS 16; 59 seconds left of
 // the PURGE hold; 60 wheels of CUSTOM; 61 engine line while armed)
-constexpr size_t STATE_N = 63;   // 0.9.1: byte 62 the remote sound command
+constexpr size_t STATE_N = 64;   // 0.9.1: byte 62 the remote sound command, 63 the remote off command
 inline size_t pack(const UiSnapshot& u, uint8_t* b) {
   auto p16 = [&](int i, int32_t v) { v = constrain(v, -32768, 32767); b[i] = v & 0xFF; b[i + 1] = (v >> 8) & 0xFF; };
   auto p32 = [&](int i, uint32_t v) { for (int k = 0; k < 4; k++) b[i + k] = (v >> (8 * k)) & 0xFF; };
@@ -81,7 +83,7 @@ inline size_t pack(const UiSnapshot& u, uint8_t* b) {
   for (int i = 0; i < 8; i++) p16(42 + 2 * i, lroundf(u.presets[i] * 1000));   // the preset table (0.8.0)
   b[58] = (u.purgeAvail ? 1 : 0) | (u.purgeSel ? 2 : 0) | (u.purgeOpen ? 4 : 0) | (u.purgeSpent ? 8 : 0) | (u.filters ? 16 : 0) | (u.menuSel ? 32 : 0);
   b[59] = u.purgeLeft; b[60] = u.wheels; b[61] = u.engLine;
-  b[62] = (uint8_t)(rsndSeq << 1 | (rsndWant ? 1 : 0));
+  b[62] = (uint8_t)(rsndSeq << 1 | (rsndWant ? 1 : 0)); b[63] = roffSeq;
   return STATE_N;
 }
 

@@ -160,7 +160,7 @@ inline bool connectNow() {
 }
 
 // one INPUT byte (main ble.h: 1 left, 2 right, 3 press, 4 medium, 5 hold, 6 back, 7 PURGE held, 8 released, 9 icons again,
-// 10 / 11 this remote's sound off / on, 0.9.1)
+// 10 / 11 this remote's sound off / on, 0.9.1; it also tells the main unit a remote is on the link, CONNECT > REMOTE OFF)
 inline bool send(uint8_t code, bool response) {
   if (st != St::LINKED || !inCh) return false;
   const bool ok = inCh->writeValue(&code, 1, response);

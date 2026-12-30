@@ -406,6 +406,7 @@ void menuRow(int pos, String& label, String& value, uint8_t& kind) {
   if (i == M_OFFMAX) value = String(settings.omAuto ? "AUTO " : "") + String(settings.offCap(), 2);
   if (i == M_SETTLE) value = setText(setIdx());
   if (i == M_SCREEN) value = rotName(settings.rot);
+  if (i == M_ROFF && ble::remoteSound() < 0) value = "NO REMOTE";
   if (i == M_RSOUND) { const int r = ble::remoteSound(); if (r < 0) value = "NO REMOTE"; else kind = r ? 4 : 5; }
   if (i == M_SOUND)  value = settings.snd == 1 ? "OFF" : settings.snd == 2 ? "MUTE ON BT" : "ON";
   if (i == M_ENGV)   value = String(settings.engV, 1) + " V";

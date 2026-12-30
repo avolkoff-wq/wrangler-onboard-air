@@ -8,7 +8,7 @@
 
 namespace lmenu {
 
-enum Entry : uint8_t { FLIP, SOUND, FORGET, OFF, BACK, N };
+enum Entry : uint8_t { FLIP, SOUND, AUTOOFF, FORGET, OFF, BACK, N };
 constexpr uint16_t CARD = 0x18E3;   // rgb(28, 28, 30), the main unit's card grey
 constexpr uint8_t ID = 100;         // card ids 100.. (the main unit's frames use 1..60, the remote forgets them without a link)
 struct R { int x, y, w, h; };
@@ -59,7 +59,7 @@ inline void icon(uint8_t e, int x, int y, int s, uint8_t tag) { add(fx::ICON, x,
 // ---------- the pictures: 48 x 48 like the main unit's menu pictures (icons.h), scaled to the box ----------
 inline uint16_t color(uint8_t e, bool bound) {
   switch (e) {
-    case FLIP: case SOUND: return render::rgb(255, 176, 32);     // the main unit's SETUP amber
+    case FLIP: case SOUND: case AUTOOFF: return render::rgb(255, 176, 32);     // the main unit's SETUP amber
     case FORGET: return bound ? render::rgb(255, 106, 74) : render::rgb(110, 110, 110);
     case OFF: return render::rgb(255, 69, 58);
     default: return render::rgb(200, 200, 200);
@@ -92,6 +92,9 @@ inline void drawIcon(uint8_t e, float ox, float oy, float s, bool on, bool bound
       L({8, 19, 16, 19, 26, 10, 26, 38, 16, 29, 8, 29, 8, 19});
       if (on) { arc(26, 24, 9, 300, 420); arc(26, 24, 16, 300, 420); } else { L({32, 17, 44, 31}); L({44, 17, 32, 31}); }
       break;
+    case AUTOOFF:  // a clock
+      arc(24, 26, 16, 0, 360); L({24, 26, 24, 16}); L({24, 26, 31, 30}); L({18, 5, 30, 5});
+      break;
     case FORGET:   // a bin: the main unit thrown out of the remote's memory
       L({8, 12, 40, 12}); L({19, 12, 19, 7, 29, 7, 29, 12}); L({13, 17, 16, 41, 32, 41, 35, 17}); L({21, 21, 21, 35}); L({27, 21, 27, 35});
       break;
@@ -107,7 +110,7 @@ inline void drawIcon(uint8_t e, float ox, float oy, float s, bool on, bool bound
 // ---------- one menu frame ----------
 inline const char* label(uint8_t e, bool armed) {
   switch (e) {
-    case FLIP: return "FLIP SCREEN"; case SOUND: return "SOUND"; case FORGET: return armed ? "PRESS AGAIN" : "FORGET MAIN UNIT";
+    case FLIP: return "FLIP SCREEN"; case SOUND: return "SOUND"; case AUTOOFF: return "AUTO OFF"; case FORGET: return armed ? "PRESS AGAIN" : "FORGET MAIN UNIT";
     case OFF: return "SWITCH OFF"; default: return "BACK";
   }
 }
@@ -121,12 +124,13 @@ inline void split2(const String& t, String& a, String& b) {
   }
 }
 inline const char* shortLabel(uint8_t e) {
-  switch (e) { case FLIP: return "FLIP"; case SOUND: return "SOUND"; case FORGET: return "FORGET"; case OFF: return "OFF"; default: return "BACK"; }
+  switch (e) { case FLIP: return "FLIP"; case SOUND: return "SOUND"; case AUTOOFF: return "TIMER"; case FORGET: return "FORGET"; case OFF: return "OFF"; default: return "BACK"; }
 }
 
 // pos = the chosen entry; flip / snd = the two switches; bound = a main unit is remembered; armed = FORGET waits for
 // the second press. Builds the rest layout, starts the glide of what moved, draws it as it is now.
-inline void draw(bool wide, int pos, bool flip, bool snd, bool bound, bool armed, bool pressed, uint32_t now) {
+// offMin = AUTO OFF without a link, minutes
+inline void draw(bool wide, int pos, bool flip, bool snd, int offMin, bool bound, bool armed, bool pressed, uint32_t now) {
   using namespace render;
   const Font F_TEXT = &fonts::FreeSansBold9pt7b, F_MID = &fonts::FreeSansBold12pt7b, F_LARGE = &fonts::FreeSansBold18pt7b;
   const uint16_t grey = rgb(200, 200, 200);
@@ -178,6 +182,7 @@ inline void draw(bool wide, int pos, bool flip, bool snd, bool bound, bool armed
         rrect(px, vb - ph, pw, ph, 9, on ? rgb(48, 209, 88) : rgb(72, 72, 74), ch);
         text(on ? "ON" : "OFF", px + pw / 2, vb - ph / 2, F_TEXT, TFT_WHITE, middle_center, ch);
       } else if (e == FORGET && !bound) text("NONE BOUND", s.x + s.w - 8, s.y + s.h - 3, F_TEXT, grey, bottom_right, ch);
+      else if (e == AUTOOFF) text(String(offMin) + " MIN", s.x + s.w - 8, s.y + s.h - 3, F_MID, grey, bottom_right, ch);
     } else {
       icon(e, s.x + (s.w - 54) / 2, s.y + 5, 54, ch);
       const int textW = s.w - 8;
@@ -192,7 +197,7 @@ inline void draw(bool wide, int pos, bool flip, bool snd, bool bound, bool armed
         const int pw = 48, ph = 21, px = s.x + (s.w - pw) / 2, vy = s.y + s.h - 6;
         rrect(px, vy - ph, pw, ph, 10, on ? rgb(48, 209, 88) : rgb(72, 72, 74), ch);
         text(on ? "ON" : "OFF", px + pw / 2, vy - ph / 2, F_TEXT, TFT_WHITE, middle_center, ch);
-      }
+      } else if (e == AUTOOFF) text(String(offMin) + " MIN", s.x + s.w / 2, s.y + s.h - 6, F_TEXT, grey, bottom_center, ch);
     }
   }
   tw.frame(F, now);

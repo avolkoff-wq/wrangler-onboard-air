@@ -35,8 +35,9 @@ inline bool btnPressed() { return digitalRead(PIN_BTN) == LOW; }
 
 // ---------- settings ----------
 bool flip = false;   // the screen turned 180 degrees (knob on the other side)
-void loadSettings() { Preferences p; p.begin("remote", true); flip = p.getBool("flip", false); sndOn = p.getBool("snd", true); p.end(); }
-void saveSettings() { Preferences p; p.begin("remote", false); p.putBool("flip", flip); p.putBool("snd", sndOn); p.end(); }
+uint8_t offIdx = OFF_MIN_DEFAULT;   // AUTO OFF without a link: OFF_MINUTES[offIdx]
+void loadSettings() { Preferences p; p.begin("remote", true); flip = p.getBool("flip", false); sndOn = p.getBool("snd", true); offIdx = p.getUChar("offm", OFF_MIN_DEFAULT); if (offIdx >= sizeof(OFF_MINUTES)) offIdx = OFF_MIN_DEFAULT; p.end(); }
+void saveSettings() { Preferences p; p.begin("remote", false); p.putBool("flip", flip); p.putBool("snd", sndOn); p.putUChar("offm", offIdx); p.end(); }
 
 bool wide = true;    // follows the main unit's frame: WIDE 240 x 135 or PORTRAIT 135 x 240
 void applyRotation() {
@@ -118,19 +119,19 @@ int8_t waitDemo = -1;   // bench (USB "wait N"): show waiting screen N (lmenu.h 
 // local list, only while there is no link (with a link the knob is the main unit's)
 enum class Local : uint8_t { WAIT, MENU } local = Local::WAIT;
 int lmPos = 0; uint32_t forgetArm = 0;
-constexpr int LM_N = lmenu::N;   // FLIP SCREEN, SOUND, FORGET MAIN UNIT, SWITCH OFF, BACK (lmenu.h, a carousel since 0.2.1)
+constexpr int LM_N = lmenu::N;   // FLIP SCREEN, SOUND, AUTO OFF, FORGET MAIN UNIT, SWITCH OFF, BACK (lmenu.h, a carousel since 0.2.1)
 
 uint32_t offLeftMs() {            // ms until the automatic off; 0 = none pending
   const uint32_t now = millis();
-  if (rlink::linked()) { if (mst.running()) return 0; const uint32_t idle = now - lastActive; return idle >= IDLE_OFF_MS ? 1 : IDLE_OFF_MS - idle; }
-  const uint32_t since = now - max(lastActive, rlink::lostAt);
-  return since >= NO_LINK_OFF_MS ? 1 : NO_LINK_OFF_MS - since;
+  if (rlink::linked()) return 0;                                   // 0.2.1, owner: never by itself while linked
+  const uint32_t since = now - max(lastActive, rlink::lostAt), limit = OFF_MINUTES[offIdx] * 60000UL;
+  return since >= limit ? 1 : limit - since;
 }
 
 void drawWait() {
   if (local == Local::MENU) {
     const uint32_t h = btnBlock ? 0 : btn.held(millis());
-    lmenu::draw(wide, lmPos, flip, sndOn, rlink::bound, forgetArm && millis() - forgetArm < 3000, h > 30 && h < proto::LONG_MS, millis());
+    lmenu::draw(wide, lmPos, flip, sndOn, OFF_MINUTES[offIdx], rlink::bound, forgetArm && millis() - forgetArm < 3000, h > 30 && h < proto::LONG_MS, millis());
     return;
   }
   // 0.2.1, owner "more beauty": the waiting screen as cards, the remote's waves running while it searches
@@ -238,6 +239,7 @@ void loop() {
       if (!first && s.rsnd >= 0 && mst.rsnd >= 0 && (s.rsnd >> 1) != (mst.rsnd >> 1) && (bool)(s.rsnd & 1) != sndOn) {
         sndOn = s.rsnd & 1; saveSettings(); sndReportAt = 0; Serial.printf("# sound=%d (main menu)\n", sndOn);
       }
+      if (!first && s.roff >= 0 && mst.roff >= 0 && s.roff != mst.roff) { mst = s; powerOff("main menu"); }   // CONNECT > REMOTE OFF
       if (!first && s.sndSeq != mst.sndSeq) sndId(s.sndId);         // the main unit's result and error sounds
       if (s.purgeSel != mst.purgeSel || s.purgeOpen != mst.purgeOpen || s.running() != mst.running()) dirty = true;
       mst = s;
@@ -286,14 +288,15 @@ void loop() {
       if (ev == proto::Ev::SHORT) {
         sndClick(); dirty = true;
         switch (lmPos) {
-          case 0: flip = !flip; saveSettings(); applyRotation(); break;
-          case 1: sndOn = !sndOn; saveSettings(); break;
-          case 2:                                                      // two presses within 3 s, like the main unit's FORGET ALL
+          case lmenu::FLIP: flip = !flip; saveSettings(); applyRotation(); break;
+          case lmenu::SOUND: sndOn = !sndOn; saveSettings(); break;
+          case lmenu::AUTOOFF: offIdx = (offIdx + 1) % sizeof(OFF_MINUTES); saveSettings(); break;
+          case lmenu::FORGET:                                          // two presses within 3 s, like the main unit's FORGET ALL
             if (!rlink::bound) sndId(11);
             else if (forgetArm && now - forgetArm < 3000) { rlink::forget(); rlink::startScan(); forgetArm = 0; sndId(5); local = Local::WAIT; }
             else forgetArm = now;
             break;
-          case 3: powerOff("menu"); break;
+          case lmenu::OFF: powerOff("menu"); break;
           default: local = Local::WAIT; break;
         }
       }
