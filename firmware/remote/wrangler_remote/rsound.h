@@ -5,13 +5,15 @@
 #include <M5Unified.h>
 
 struct Note { uint16_t f, ms, gap; };
+// 0.2.1, owner: the remote's own SOUND ON / OFF (its menu without a link, USB "sound"). Off: nothing from its buzzer.
+inline bool sndOn = true;
 inline Note sq[12]; inline int sqN = 0, sqI = 0; inline uint32_t sqNext = 0;
 inline void sndRepeat(Note n, int k) { sqN = 0; sqI = 0; sqNext = 0; for (int i = 0; i < k && sqN < 12; i++) sq[sqN++] = n; }
 inline void sndUpdate() {
   if (sqI >= sqN) return;
   const uint32_t now = millis();
   if (sqNext && (int32_t)(now - sqNext) < 0) return;
-  M5.Speaker.tone(sq[sqI].f, sq[sqI].ms);
+  if (sndOn) M5.Speaker.tone(sq[sqI].f, sq[sqI].ms);
   sqNext = now + sq[sqI].ms + sq[sqI].gap; if (!sqNext) sqNext = 1;
   sqI++;
 }

@@ -2,7 +2,7 @@
 //   power on   hold the knob about a second (bar "HOLD: SWITCH ON"); a short press in a pocket switches it off again
 //   power off  hold the knob 5 s: at 2 s the bar says "RELEASE: MENU", keep holding and the red bar runs to "OFF"
 //   by itself  no main unit for 2 min, or linked and nothing touched for 3 min with no run on
-// USB (115200): id, status, flip, forget, off. `id` answers "REMOTE", so the two DinMeters on one computer are told apart.
+// USB (115200): id, status, flip, sound, forget, off. `id` answers "REMOTE", so the two DinMeters on one computer are told apart.
 #include <M5Unified.h>
 #include <Preferences.h>
 #include <esp_mac.h>
@@ -34,8 +34,8 @@ inline bool btnPressed() { return digitalRead(PIN_BTN) == LOW; }
 
 // ---------- settings ----------
 bool flip = false;   // the screen turned 180 degrees (knob on the other side)
-void loadSettings() { Preferences p; p.begin("remote", true); flip = p.getBool("flip", false); p.end(); }
-void saveSettings() { Preferences p; p.begin("remote", false); p.putBool("flip", flip); p.end(); }
+void loadSettings() { Preferences p; p.begin("remote", true); flip = p.getBool("flip", false); sndOn = p.getBool("snd", true); p.end(); }
+void saveSettings() { Preferences p; p.begin("remote", false); p.putBool("flip", flip); p.putBool("snd", sndOn); p.end(); }
 
 bool wide = true;    // follows the main unit's frame: WIDE 240 x 135 or PORTRAIT 135 x 240
 void applyRotation() {
@@ -64,7 +64,7 @@ void powerOff(const char* why) {
   canvas.fillSprite(TFT_BLACK);
   render::lines({ {"OFF", &fonts::FreeSansBold18pt7b, TFT_WHITE} }, 0, H());
   push();
-  M5.Speaker.tone(2200, 160);
+  if (sndOn) M5.Speaker.tone(2200, 160);
   rlink::end();
   const uint32_t t0 = millis();
   while (btnPressed() || millis() - t0 < 400) delay(10);            // the finger off the knob first
@@ -99,7 +99,7 @@ void powerOnGate() {
     render::lines({ {"WRANGLER AIR", &fonts::FreeSansBold12pt7b, TFT_WHITE}, {"REMOTE", &fonts::FreeSansBold9pt7b, TFT_LIGHTGREY} }, 0, H() - 20);
     render::holdBar("HOLD: SWITCH ON", "HOLD: ON", (float)t / ON_HOLD_MS, TFT_WHITE);
     push();
-    if (t >= ON_HOLD_MS) { M5.Speaker.tone(3500, 120); return; }
+    if (t >= ON_HOLD_MS) { if (sndOn) M5.Speaker.tone(3500, 120); return; }
     delay(15);
   }
   powerOff("short press");
@@ -116,7 +116,7 @@ bool dirty = true; uint32_t lastDraw = 0;
 // local list, only while there is no link (with a link the knob is the main unit's)
 enum class Local : uint8_t { WAIT, MENU } local = Local::WAIT;
 int lmPos = 0; uint32_t forgetArm = 0;
-constexpr int LM_N = 4;   // FLIP SCREEN, FORGET MAIN UNIT, SWITCH OFF, BACK
+constexpr int LM_N = 5;   // FLIP SCREEN, SOUND, FORGET MAIN UNIT, SWITCH OFF, BACK
 
 uint32_t offLeftMs() {            // ms until the automatic off; 0 = none pending
   const uint32_t now = millis();
@@ -131,13 +131,13 @@ void drawWait() {
   const auto small = &fonts::FreeSans9pt7b, bold = &fonts::FreeSansBold9pt7b;
   const uint16_t grey = canvas.color565(200, 200, 200);
   if (local == Local::MENU) {
-    const char* rows[LM_N] = { flip ? "[x] FLIP SCREEN" : "[ ] FLIP SCREEN", forgetArm && millis() - forgetArm < 3000 ? "PRESS AGAIN" : "FORGET MAIN UNIT", "SWITCH OFF", "BACK" };
-    const int rowH = wide ? 26 : 30;
+    const char* rows[LM_N] = { flip ? "[x] FLIP SCREEN" : "[ ] FLIP SCREEN", sndOn ? "[x] SOUND" : "[ ] SOUND", forgetArm && millis() - forgetArm < 3000 ? "PRESS AGAIN" : "FORGET MAIN UNIT", "SWITCH OFF", "BACK" };
+    const int rowH = wide ? 24 : 30;
     for (int i = 0; i < LM_N; i++) {
       const int y = 4 + rowH / 2 + i * rowH;
       if (i == lmPos) canvas.fillRoundRect(3, y - 11, W() - 6, 22, 4, TFT_DARKGREEN);
       canvas.setFont(bold); if (canvas.textWidth(rows[i]) > W() - 14) canvas.setFont(&fonts::Font2);
-      canvas.setTextColor(i == 1 && !rlink::bound ? grey : (uint16_t)TFT_WHITE); canvas.setTextDatum(middle_left);
+      canvas.setTextColor(i == 2 && !rlink::bound ? grey : (uint16_t)TFT_WHITE); canvas.setTextDatum(middle_left);
       canvas.drawString(rows[i], 8, y);
     }
     render::textAt("REMOTE " RFW_VERSION, W() - 4, H() - 2, &fonts::Font0, grey, bottom_right);
@@ -190,11 +190,12 @@ void usbCommands() {
   if (!Serial.available()) return;
   String c = Serial.readStringUntil('\n'); c.trim();
   if (c == "id" || c == "help") {
-    printId("  commands: id status flip forget off shot");
+    printId("  commands: id status flip sound forget off shot");
   } else if (c == "status") {
     Serial.printf("# REMOTE link=%d why=%d bound=%d main=%s frame=%d %dx%d items=%d state=%d screen=%d purge=%d/%d sent=%lu fails=%lu off_in=%lus flip=%d\n",
                   (int)rlink::st, (int)rlink::why, rlink::bound, rlink::bound ? rlink::boundAddr.toString().c_str() : "-", haveFrame, frame.w, frame.h, frame.n,
                   mst.state, mst.screen, mst.purgeSel, mst.purgeOpen, (unsigned long)rlink::sent, (unsigned long)rlink::sendFails, (unsigned long)(offLeftMs() / 1000), flip);
+  } else if (c == "sound") { sndOn = !sndOn; saveSettings(); dirty = true; Serial.printf("# sound=%d\n", sndOn);
   } else if (c == "flip") { flip = !flip; saveSettings(); applyRotation(); dirty = true; Serial.printf("# flip=%d\n", flip); }
   else if (c == "forget") { rlink::forget(); haveFrame = false; rlink::startScan(); dirty = true; Serial.println("# forgotten"); }
   else if (c == "off") powerOff("usb");
@@ -294,12 +295,13 @@ void loop() {
         sndClick(); dirty = true;
         switch (lmPos) {
           case 0: flip = !flip; saveSettings(); applyRotation(); break;
-          case 1:                                                      // two presses within 3 s, like the main unit's FORGET ALL
+          case 1: sndOn = !sndOn; saveSettings(); break;
+          case 2:                                                      // two presses within 3 s, like the main unit's FORGET ALL
             if (!rlink::bound) sndId(11);
             else if (forgetArm && now - forgetArm < 3000) { rlink::forget(); rlink::startScan(); forgetArm = 0; sndId(5); local = Local::WAIT; }
             else forgetArm = now;
             break;
-          case 2: powerOff("menu"); break;
+          case 3: powerOff("menu"); break;
           default: local = Local::WAIT; break;
         }
       }

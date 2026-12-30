@@ -9,6 +9,9 @@ namespace sound {
 struct Note { uint16_t f, ms, gap; };   // tone Hz, length ms, silence after it ms
 constexpr int QN = 12;
 inline Note q[QN]; inline int qn = 0, qi = 0; inline uint32_t nextT = 0;
+// 0.9.1, owner: menu SOUND. quiet = the buzzer stays silent; the notes still run their time and every id is still
+// published (mark), so the phone and the remote play them as before. Set by loop() from settings.snd and the link.
+inline bool quiet = false;
 constexpr uint16_t HIGH_HZ = 3500, LOW_HZ = 1800;
 
 inline void play(const Note* n, int k) {
@@ -21,7 +24,7 @@ inline void update() {
   if (qi >= qn) return;
   const uint32_t now = millis();
   if (nextT && (int32_t)(now - nextT) < 0) return;
-  M5.Speaker.tone(q[qi].f, q[qi].ms);
+  if (!quiet) M5.Speaker.tone(q[qi].f, q[qi].ms);
   nextT = now + q[qi].ms + q[qi].gap; if (!nextT) nextT = 1;
   qi++;
 }

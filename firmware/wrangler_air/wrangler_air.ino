@@ -79,18 +79,18 @@ int btPos = 0; uint32_t btForgetArm = 0;   // menu BLUETOOTH
 Screen screen = Screen::MAIN;
 int menuPos = 0;
 enum MenuItem { M_CAL, M_LEARN, M_SENSOR, M_OUTPUT, M_DEMO, M_UNITS, M_TYRE, M_OFFSET, M_OFFMAX, M_SETTLE, M_VALVE, M_VSTUCK, M_PSTUCK, M_VCHECK, M_VTRIM, M_ECONF, M_WDOG, M_SCREEN, M_RESET, M_UPDATE, M_WIFIPASS, M_BT, M_VERSION, M_HOURS, M_EXIT,
-  M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET, M_ENGV, M_HOSECHK, M_RUNCHK };   // 0.8.3: HOSE CHECK, RUN CHECK   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
+  M_P0, M_P1, M_P2, M_P3, M_P4, M_P5, M_P6, M_P7, M_PRESET_RESET, M_ENGV, M_HOSECHK, M_RUNCHK, M_SOUND };   // 0.9.1: SOUND   // 0.8.3: HOSE CHECK, RUN CHECK   // 0.8.0 menu PRESETS: one row per preset, then RESET ALL
 // 0.7.2, owner: names that explain themselves (labels only, NVS keys unchanged); same order as MenuItem
 const char* const MENU[] = {"CALIBRATE GAUGE", "LEARN TEST", "SENSOR LIVE", "OUTPUT TEST", "DEMO MODE", "UNITS", "TYRE",
   "FLOW OFFSET", "OFFSET LIMIT", "SETTLE TIME", "VALVE FITTED", "STUCK VALVE ALARM", "STUCK PUMP ALARM", "READ AUX1 VOLTS",
   "AUX1 VOLT TRIM", "ASK IF ENGINE OFF", "HANG RESTART", "SCREEN", "FORGET LEARNING", "WIFI UPDATE + LOG", "WIFI PASSWORD",
   "BLUETOOTH", "VERSION + VALUES", "COMPRESSOR HOURS", "EXIT",
-  "", "", "", "", "", "", "", "", "RESET ALL", "ENGINE ON VOLTS", "HOSE CHECK", "RUN CHECK"};   // preset rows are named from PRESETS (ui_screens.h menuRow)
+  "", "", "", "", "", "", "", "", "RESET ALL", "ENGINE ON VOLTS", "HOSE CHECK", "RUN CHECK", "SOUND"};   // preset rows are named from PRESETS (ui_screens.h menuRow)
 const int MENU_N = sizeof(MENU) / sizeof(MENU[0]);
 // 0.7.2, owner: the menu in groups. Top level: TYRE (changed often), five groups, EXIT. In a group the last entry is BACK.
 // Entry codes: >= 0 a MenuItem, -1 BACK, <= -2 group (-2 - index). Hold leaves the menu from any level.
 struct MenuGroup { const char* name; const int8_t* items; int n; };
-const int8_t G_SETUP[]   = {M_CAL, M_LEARN, M_UNITS, M_SCREEN, M_DEMO};
+const int8_t G_SETUP[]   = {M_CAL, M_LEARN, M_UNITS, M_SCREEN, M_SOUND, M_DEMO};
 const int8_t G_SERVICE[] = {M_SENSOR, M_OUTPUT, M_HOURS, M_RESET, M_VERSION};
 const int8_t G_CONNECT[] = {M_BT, M_UPDATE, M_WIFIPASS};
 const int8_t G_ALARMS[]  = {M_VALVE, M_HOSECHK, M_RUNCHK, M_VSTUCK, M_PSTUCK, M_VCHECK, M_ECONF, M_ENGV, M_WDOG, M_VTRIM};
@@ -558,7 +558,7 @@ void setup() {
     drawLines({ {wdt ? "WATCHDOG RESET" : "CRASH RESET", F_TEXT, TFT_ORANGE}, {"outputs were switched off", F_SMALL, TFT_WHITE},
                 {"check the tyres", F_SMALL, TFT_WHITE} }, 0, H() - 18);
     push();
-    for (int i = 0; i < 3; i++) { M5.Speaker.tone(1800, 120); delay(220); }
+    if (settings.snd != 1) for (int i = 0; i < 3; i++) { M5.Speaker.tone(1800, 120); delay(220); }
     delay(2500);
   }
   // watchdog on the main loop: no loop pass for WDT_MS = restart, and a restart drops both outputs
@@ -571,7 +571,7 @@ void setup() {
 bool menuOpens(int e) {
   switch (e) {
     case M_UNITS: case M_TYRE: case M_DEMO: case M_VALVE: case M_VCHECK: case M_ECONF: case M_PSTUCK: case M_VSTUCK:
-    case M_HOSECHK: case M_RUNCHK: case M_WDOG: case M_SCREEN: case M_RESET: case M_PRESET_RESET: return false;
+    case M_HOSECHK: case M_RUNCHK: case M_WDOG: case M_SCREEN: case M_SOUND: case M_RESET: case M_PRESET_RESET: return false;
     default: return true;   // groups, BACK, presets, EXIT and every entry with a screen of its own
   }
 }
@@ -626,6 +626,7 @@ void menuSelect(int e) {
             settings.wdog = !settings.wdog; settings.save();
             if (settings.wdog) esp_task_wdt_add(NULL); else esp_task_wdt_delete(NULL);
             wlog::ev("WATCHDOG", wlog::kv("on", String(settings.wdog ? 1 : 0))); break;
+          case M_SOUND:   settings.snd = (settings.snd + 1) % 3; settings.save(); break;
           case M_SCREEN:  settings.rot = (settings.rot + 1) % 4; settings.save(); applyRotation(); break;
           case M_RESET:   // two presses within 3 s, so a stray click cannot wipe what was learned
             if (resetArm && millis() - resetArm < 3000) { settings.resetLearning(); wlog::ev("RESET_LEARNING", ""); beep(); resetArm = 0; }
@@ -651,6 +652,7 @@ void loop() {
     lastPass = t;
   }
   if (settings.wdog) esp_task_wdt_reset();
+  sound::quiet = settings.snd == 1 || (settings.snd == 2 && ble::connected() > 0);
   sound::update();
   markAppValid();
   M5.update();

@@ -4,7 +4,7 @@
 #pragma once
 #include <Arduino.h>
 
-#define RFW_VERSION "0.2.0"
+#define RFW_VERSION "0.2.1"
 
 // ---------- pins (M5Stack DinMeter, StampS3), as the main unit ----------
 constexpr int PIN_ENC_A = 41;

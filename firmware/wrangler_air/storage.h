@@ -21,6 +21,8 @@ struct Settings {
   float custom  = PRESETS[P_CUSTOM].bar; // bar, value of the CUSTOM preset
   float target  = PRESETS[0].bar; // bar
   bool  psi     = false;          // display units
+  // 0.9.1, owner: the buzzer. 0 always on, 1 always off, 2 off while a phone or the remote is connected (they play the sounds)
+  uint8_t snd   = 0;
   uint8_t rot   = 3;              // screen rotation: 1 wide knob right, 3 wide knob LEFT (owner 30.12: the default), 0 portrait knob up, 2 knob down
   bool  valve   = true;           // menu VALVE: deflate valve fitted (g_valve follows it)
   bool  vcheck  = true;           // menu VOLT CHECK: read AUX1 through the 0-25 V module on G15
@@ -123,6 +125,7 @@ struct Settings {
       if (p.getBytesLength(k) == sizeof row && p.getBytes(k, row, sizeof row) == sizeof row) memcpy(ptab[t], row, sizeof row);
     }
     psi          = p.getBool ("psi", psi);
+    snd          = p.getUChar("snd", snd); if (snd > 2) snd = 0;
     rot          = p.getUChar("rot2", rot) & 3;   // 0.9.0: a new key, the meaning changed (knob side, panelRot); the old "rot" is left alone
     valve        = p.getBool ("valve", valve); g_valve = valve;
     vcheck       = p.getBool ("vchk", vcheck);
@@ -208,6 +211,7 @@ struct Settings {
     p.putFloat("target", target);
     p.putBool ("psi", psi);
     p.putUChar("rot2", rot);
+    p.putUChar("snd", snd);
     p.putBool ("valve", valve);
     p.putBool ("vchk", vcheck);
     p.putBool ("econf", econfirm);

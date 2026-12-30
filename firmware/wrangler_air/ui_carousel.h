@@ -251,7 +251,7 @@ String shortEntry(int e, const String& label) {
     case M_VALVE: return "VALVE"; case M_HOSECHK: return "HOSES"; case M_RUNCHK: return "RUN CHK"; case M_VSTUCK: return "V ALARM";
     case M_PSTUCK: return "P ALARM"; case M_VCHECK: return "AUX1 V"; case M_ECONF: return "ENGINE?"; case M_ENGV: return "ENG V";
     case M_WDOG: return "WDOG"; case M_VTRIM: return "V TRIM"; case M_OFFSET: return "OFFSET"; case M_OFFMAX: return "LIMIT";
-    case M_SETTLE: return "SETTLE"; case M_PRESET_RESET: return "RESET"; case M_SCREEN: return "SCREEN"; case M_UNITS: return "UNITS";
+    case M_SETTLE: return "SETTLE"; case M_PRESET_RESET: return "RESET"; case M_SCREEN: return "SCREEN"; case M_SOUND: return "SOUND"; case M_UNITS: return "UNITS";
     case M_TYRE: return "TYRE"; case M_EXIT: return "EXIT";
     default: break;
   }
