@@ -42,6 +42,6 @@ d = render([(trimesh.load('remote_case_assembled.stl'), (0.30, 0.31, 0.33))], (-
 try: F = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 22)
 except Exception: F = ImageFont.load_default()
 sheet = Image.new('RGB', (1800, 1280), 'white')
-for im, (x, y), cap in ((a, (0, 0), 'FRONT'), (b, (900, 0), 'KNOB END: USB-C SLOT WITH A CABLE'), (c, (0, 640), 'BOTTOM HALF: BATTERY 4.4 mm PROUD, ROOM 5.2'), (d, (900, 640), 'BACK AND BOTTOM: SMOOTH, ONLY 2 x M3')):
+for im, (x, y), cap in ((a, (0, 0), 'FRONT'), (b, (900, 0), 'KNOB END: USB-C SLOT WITH A CABLE'), (c, (0, 640), 'BOTTOM HALF: BATTERY 4.4 mm PROUD, ROOM 5.2'), (d, (900, 640), 'BACK AND BOTTOM: SMOOTH, ONLY 2 x M2')):
     sheet.paste(im, (x, y)); ImageDraw.Draw(sheet).text((x + 18, y + 14), cap, fill=(20, 20, 20), font=F)
 sheet.save('remote_case_views.png'); print('ok')

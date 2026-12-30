@@ -1,4 +1,4 @@
-"""Handheld case for the battery DinMeter remote (Wrangler Air). Two halves split at the mid plane (y = 0), 2 x M3 x 25.
+"""Handheld case for the battery DinMeter remote (Wrangler Air). Two halves split at the mid plane (y = 0), 2 x M2 x 25.
 Usage: python3 make_remote_case.py [mirror] [sidetop]   (mirror = USB-C slot at the other end; sidetop = side magnets in the top side)
 Magnets, all 10 x 2 mm discs: two in the back wall (put in from inside before closing, 0.8 mm skin outside), two in a long side wall
 (also from inside, 0.8 mm skin outside, glued to the pocket floor; the DinMeter body then closes the pockets).
@@ -19,15 +19,15 @@ LIP_T, LIP_OVER = 1.2, 1.0      # front lip thickness, overlap on the bezel edge
 REAR = 5.2                      # room behind the body over its whole footprint: the 602025 cell sits in the body and stands 4.4 mm proud (owner photo, scaled), sockets 3.3 mm
 BAT_T = REAR
 BACK = 3.0                      # back wall, holds two magnets
-WALL = 2.2                      # wall around the bezel, long sides
-WALL_END = 4.7                  # at the two ends: room for the screws beside the body
+WALL = 1.8                      # wall around the bezel, long sides
+WALL_END = 2.2                  # at the two ends; the thin M2 screws fit between the body and this wall, under the bezel overhang
 R_OUT, R_EDGE = 5.0, 1.5
 MAG_D, MAG_T, MAG_X = 10.3, 2.2, 11.0   # 2 magnets 10 x 2 in the back wall, from inside
 SIDE_MAG_X = 15.0               # side magnets: clear of the screw heads
 SIDE_SKIN = 0.8                 # 2 more magnets 10 x 2 in a long side wall, put in from INSIDE like the back ones; this skin stays outside
 SIDE_MAG_TOP = 'sidetop' in sys.argv   # default: the bottom long side (the screw-head side); 'sidetop' puts them in the top side
 USB_Z_BEHIND, USB_Y, USB_Zs = 10.6, 14.0, 9.0   # slot for the plug overmould in the knob-end wall: centre behind the bezel, size along y and z
-SCR_X, PILOT, CLEAR, CB_D, CB_H = 26.2, 2.6, 3.4, 6.2, 3.4   # M3 x 25 self-tapping into the top half
+SCR_X, PILOT, CLEAR, CB_D, CB_H = 25.4, 1.7, 2.4, 4.2, 3.4   # M2 x 25 self-tapping into the top half
 
 pl, pw = BEZ_L + 2 * PLAY, BEZ_W + 2 * PLAY
 OL, OW = pl + 2 * WALL_END, pw + 2 * WALL
