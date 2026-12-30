@@ -20,7 +20,9 @@ hardware/
   relay_board/ своя плата реле -A2: раскладка, схема, порядок пайки
   enclosure/   коробка: раскладка, провода, STL, ручка knob24
   mounts/      крепления (DinMeter на передней стойке)
+  remote_case/ корпус пульта: две половины, магниты сзади и сбоку
 firmware/      прошивка DinMeter, настольный тест (готовый bin: в Releases)
+  remote/      прошивка пульта: второй DinMeter на батарейке
 android/       приложение для телефона (готовый APK: в Releases)
 ui/            макеты экранов, заставка, силуэт Jeep, видео-демо
 bench/         стенд: приложение в Chrome, скрипты по USB и BLE, логи
@@ -35,6 +37,8 @@ archive/       старые варианты, только для истории
 | [hardware/enclosure/](hardware/enclosure) | [box_cust_def.png](hardware/enclosure/box_cust_def.png) (печатная 60 × 100 × 36, будет перерисована под покупную 100 × 68 × 50) |
 | [hardware/mounts/apillar/](hardware/mounts/apillar) | [apillar_wedge.stl](hardware/mounts/apillar/apillar_wedge.stl) |
 | [firmware/](firmware) | [README.md](firmware/README.md), [wrangler_air.bin](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/wrangler_air.bin) (последний релиз) |
+| [firmware/remote/](firmware/remote) | [README.md](firmware/remote/README.md): пульт, привязка, питание |
+| [hardware/remote_case/](hardware/remote_case) | [README.md](hardware/remote_case/README.md), [remote_case_views.png](hardware/remote_case/remote_case_views.png) |
 | [android/](android) | [WranglerAir.apk](https://github.com/avolkoff-wq/wrangler-onboard-air/releases/latest/download/WranglerAir.apk) (последний релиз) |
 | [ui/](ui) | [screens/storyboard.html](ui/screens/storyboard.html), [screens/menu.png](ui/screens/menu.png) |
 | [bench/](bench) | [bench_app.html](bench/bench_app.html), [logs/](bench/logs) |

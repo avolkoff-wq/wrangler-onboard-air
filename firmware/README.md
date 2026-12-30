@@ -11,6 +11,11 @@
 | Arduino IDE | открыть `wrangler_air/wrangler_air.ino`, плата M5Stack StampS3 (DinMeter), библиотека M5Unified, разметка памяти с двумя OTA-разделами, USB CDC On Boot: Enabled |
 | PlatformIO | `pio run`, прошить: `pio run -t upload` |
 
+**Пульт (0.8.8).** Второй DinMeter на батарейке показывает этот же экран и передаёт ручку по Bluetooth: прошивка и описание в
+[remote/](remote/README.md). В основном блоке для него один пункт: MENU > CONNECT > BLUETOOTH > **BIND REMOTE** (окно 60 с, PIN вводить
+не надо). После подключения реклама Bluetooth продолжается, поэтому телефон и пульт работают одновременно. USB-команда `id` отвечает
+`role=MAIN`, у пульта `role=REMOTE`: так различать два DinMeter на одном компьютере. На устройствах пока не проверено.
+
 **Одна прошивка (с 0.5.0)** под схему C (`hardware/electrical/power_schematic_m5_modules.png`): датчик 0-3,3 V прямо на G13, Unit 2Relay на PORT.B (G2 компрессор, G1 клапан), модуль 0-25 V на G15. То, что раньше было отдельными сборками, теперь в меню:
 
 | Пункт меню | Что делает | Сохраняется |
