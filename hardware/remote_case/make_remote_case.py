@@ -5,7 +5,7 @@ Magnets, all 10 x 2 mm discs: two in the back wall (put in from inside before cl
 (also from inside, 0.8 mm skin outside, glued to the pocket floor; the DinMeter body then closes the pockets).
 The front lip overlaps the DinMeter bezel by 1 mm and holds it; the battery sits behind the body. Units mm.
 Axes: x = long side, y = up, z = depth from the front face backwards (right-handed, so seen from the front +x is on the LEFT: the knob end is -x).
-DinMeter sizes are from the M5Stack drawing K134-din_meter_asm_v1.pdf: bezel 53 x 30 x 2.5, body 45.6 x 22.2 x 20.4 behind it, knob dia 12, 8.6 proud.
+DinMeter sizes are from the M5Stack drawing K134-din_meter_asm_v1.pdf: bezel 53 x 30 x 2.5 with R5 corners (measured on the vector drawing, 1:1), body 45.6 x 22.2 x 20.4 behind it, knob dia 12, 8.6 proud.
 USB-C: in the END face at the knob end (the drawing's end view shows the receptacle there, long axis along the 22.2 mm height; the owner confirmed
 the side on his DinMeter v1.1, 30.12.2026). Its centre is about 10.6 mm behind the bezel (scaled from the drawing, +-0.7 mm; the slot is oversize).
 The slot in the long side of the DinMeter body, seen on the owner's photo, is an empty window for the mounting bracket, not the USB.
@@ -13,7 +13,7 @@ Battery (owner's photos): a 602025 cell (6 x 20 x 25 mm, 250 mAh) on the back at
 two Grove sockets stand about 3 mm proud at the other end. So the room behind the body is one full-footprint space, REAR deep."""
 import sys, json, numpy as np, manifold3d as mf, trimesh
 MIRROR_USB = 'mirror' in sys.argv
-BEZ_L, BEZ_W, BEZ_T, BEZ_R = 53.0, 30.0, 2.5, 3.0
+BEZ_L, BEZ_W, BEZ_T, BEZ_R = 53.0, 30.0, 2.5, 5.0
 BODY_L, BODY_W, BODY_D = 45.6, 22.2, 20.4
 PLAY = 0.2                      # clearance per side
 LIP_T, LIP_OVER = 1.2, 1.0      # front lip thickness, overlap on the bezel edge

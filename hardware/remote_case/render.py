@@ -7,7 +7,7 @@ def rbox(l, w, r, z0, z1):
     cs = mf.CrossSection.square([l - 2 * r, w - 2 * r], True).offset(r, mf.JoinType.Round, 2.0, 32)
     return cs.extrude(z1 - z0).translate([0, 0, z0])
 zb = P['LIP'][0]
-bez = rbox(53, 30, 3, zb, zb + 2.5); body = rbox(45.6, 22.2, 1, zb + 2.5, zb + 2.5 + 20.4)
+bez = rbox(53, 30, 5, zb, zb + 2.5); body = rbox(45.6, 22.2, 1, zb + 2.5, zb + 2.5 + 20.4)
 knob = mf.Manifold.cylinder(8.6, 6, 5.6, 48).rotate([180, 0, 0]).translate([-(53 / 2 - 12.25), 0, zb])
 scr = mf.Manifold.cube([25.5, 15.0, 0.05], True).translate([9.5, 0, zb - 0.02])
 zr = zb + 2.5 + 20.4   # rear rim of the DinMeter body
