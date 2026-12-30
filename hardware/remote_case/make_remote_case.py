@@ -21,13 +21,15 @@ BAT_T = REAR
 BACK = 3.0                      # back wall, holds two magnets
 WALL = 1.8                      # wall around the bezel, long sides
 WALL_END = 2.2                  # at the two ends; the thin M2 screws fit between the body and this wall, under the bezel overhang
-R_OUT, R_EDGE = 5.0, 1.5
+R_OUT, R_FRONT = 6.0, 2.0       # corners seen from the front, soft front edge
+Z_SW, SW_X, SW_Y = 20.4, 5.0, 7.0   # the back sweeps in from this depth like an ellipse: by SW_X at the ends, SW_Y at the long sides
+SEAM = 0.5                      # shadow line along the joint of the halves, width and depth
 MAG_D, MAG_T, MAG_X = 10.3, 2.2, 11.0   # 2 magnets 10 x 2 in the back wall, from inside
 SIDE_MAG_X = 15.0               # side magnets: clear of the screw heads
 SIDE_SKIN = 0.8                 # 2 more magnets 10 x 2 in a long side wall, put in from INSIDE like the back ones; this skin stays outside
 SIDE_MAG_TOP = 'sidetop' in sys.argv   # default: the bottom long side (the screw-head side); 'sidetop' puts them in the top side
 USB_Z_BEHIND, USB_Y, USB_Zs = 10.6, 14.0, 9.0   # slot for the plug overmould in the knob-end wall: centre behind the bezel, size along y and z
-SCR_X, PILOT, CLEAR, CB_D, CB_H = 25.4, 1.7, 2.4, 4.2, 3.4   # M2 x 25 self-tapping into the top half
+SCR_X, PILOT, CLEAR, CB_D, CB_H = 25.2, 1.7, 2.4, 4.2, 3.4   # M2 x 25 self-tapping into the top half
 
 pl, pw = BEZ_L + 2 * PLAY, BEZ_W + 2 * PLAY
 OL, OW = pl + 2 * WALL_END, pw + 2 * WALL
@@ -39,29 +41,36 @@ def rbox(l, w, r, z0, z1, seg=48):
     r = min(r, l / 2 - 0.01, w / 2 - 0.01)
     cs = mf.CrossSection.square([l - 2 * r, w - 2 * r], True).offset(r, mf.JoinType.Round, 2.0, seg)
     return cs.extrude(z1 - z0).translate([0, 0, z0])
-def shell():
+def shell(d=0.0):                                                       # d = inset all round (for the shadow line)
+    prof = [(R_FRONT * (1 - np.cos(q)), R_FRONT * (1 - np.sin(q)), None) for q in np.linspace(0, np.pi / 2, 14)]    # z, inset
+    lv = [(z, i, i, max(R_OUT - i, 1.0)) for z, i, _ in prof]
+    for q in np.linspace(0, np.pi / 2, 40):
+        k = 1 - np.cos(q); lv.append((Z_SW + (DEPTH - Z_SW) * np.sin(q), SW_X * k, SW_Y * k, R_OUT - 1.0 * k))
     pts = []
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            for z in (R_EDGE, DEPTH - R_EDGE):
-                cx, cy = sx * (OL / 2 - R_OUT), sy * (OW / 2 - R_OUT)
-                for a in np.linspace(0, 2 * np.pi, 24, endpoint=False):
-                    pts.append(mf.Manifold.sphere(R_EDGE, 16).translate([cx + (R_OUT - R_EDGE) * np.cos(a), cy + (R_OUT - R_EDGE) * np.sin(a), z]))
-    return mf.Manifold.batch_hull(pts)
+    for z, ix, iy, r in lv:
+        hx, hy, r = OL / 2 - ix - d, OW / 2 - iy - d, max(r - d, 0.5)
+        for sx, sy, q0 in ((1, 1, 0), (-1, 1, np.pi / 2), (-1, -1, np.pi), (1, -1, 1.5 * np.pi)):
+            for q in np.linspace(q0, q0 + np.pi / 2, 20):
+                pts.append((sx * (hx - r) + r * np.cos(q), sy * (hy - r) + r * np.sin(q), z))
+    return mf.Manifold.hull_points(np.array(pts))
 case = shell()
+case -= (case - shell(SEAM)) ^ mf.Manifold.cube([200, SEAM, 200], True)                                    # shadow line at the joint
 case -= rbox(pl - 2 * LIP_OVER, pw - 2 * LIP_OVER, BEZ_R - LIP_OVER + PLAY, -1, z_bez0 + 0.01)          # window in the lip
+CH = 0.8                                                                                                # the window opens outwards: a chamfer into the lip
+case -= mf.Manifold.batch_hull([rbox(pl - 2 * LIP_OVER + 2 * e, pw - 2 * LIP_OVER + 2 * e, BEZ_R - LIP_OVER + PLAY + e, z, z + 0.001) for e, z in ((0, CH), (CH + 0.1, -0.1))])
 case -= rbox(pl, pw, BEZ_R + PLAY, z_bez0, z_bez1)                                                       # bezel groove
 case -= rbox(BODY_L + 2 * PLAY, BODY_W + 2 * PLAY, 1.0, z_bez1 - 0.01, z_body1)                          # body
 for sx in (-1, 1):                                                                                      # magnets
     case -= mf.Manifold.cylinder(MAG_T + 0.01, MAG_D / 2, MAG_D / 2, 64).translate([sx * MAG_X, 0, z_bat1 - 0.01])
-side_s = 1 if SIDE_MAG_TOP else -1; side_z = DEPTH / 2
+side_s = 1 if SIDE_MAG_TOP else -1; side_z = 14.0   # on the flat part of the side
 for sx in (-1, 1):                                                                                      # side magnets, axis along y
     y_in, y_skin = BODY_W / 2 + PLAY - 0.01, OW / 2 - SIDE_SKIN                                          # inner wall face .. skin
     c = mf.Manifold.cylinder(y_skin - y_in, MAG_D / 2, MAG_D / 2, 64).rotate([-90, 0, 0])                  # along +y from y = 0
     case -= c.translate([sx * SIDE_MAG_X, y_in if SIDE_MAG_TOP else -y_skin, side_z])
 usb_z = LIP_T + BEZ_T + USB_Z_BEHIND; usb_s = 1 if MIRROR_USB else -1   # -x = the knob end
-case -= mf.Manifold.cube([20, USB_Y, USB_Zs], True).translate([usb_s * (OL / 2 - 5), 0, usb_z])           # USB-C plug
-scr_z = 26.0                                                             # behind the USB slot, beside the space behind the body
+ovl = lambda y, z, l: mf.CrossSection.square([z - 7, y - 7], True).offset(3.5, mf.JoinType.Round, 2.0, 64).extrude(l).rotate([0, 90, 0])
+case -= ovl(USB_Y, USB_Zs, 20).translate([OL / 2 - 10 if usb_s > 0 else -OL / 2 - 10, 0, usb_z])           # USB-C plug
+scr_z = 22.0   # behind the USB slot, beside the space behind the body
 for sx in (-1, 1):                                                                                      # screws, along y, head at the bottom
     cyl = lambda d, h, y0: mf.Manifold.cylinder(h, d / 2, d / 2, 48).rotate([-90, 0, 0]).translate([sx * SCR_X, y0, scr_z])
     case -= cyl(CLEAR, OW / 2 + 0.02, -OW / 2 - 0.01)          # clearance in the bottom half

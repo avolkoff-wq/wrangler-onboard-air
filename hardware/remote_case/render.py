@@ -33,15 +33,19 @@ def render(items, eye, target, up=(0, 1, 0), W=900, H=640, fov=28, bg=(0.93, 0.9
     sh = 0.32 + 0.5 * np.clip(N @ L, 0, 1) + 0.22 * np.clip((N * L2).sum(1), 0, 1)
     img[ir] = np.clip(C[it] * sh[:, None] * 1.5, 0, 1)
     return Image.fromarray((img.reshape(H, W, 3) * 255).astype(np.uint8))
-full = parts('remote_case_assembled.stl'); full_usb = full + [(T(usbp), (0.85, 0.85, 0.87))]
-a = render(full, (85, 55, -150), (0, 0, 14))
-b = render(full_usb, (-160, -40, -45), (-4, 0, 16))
-half = parts('remote_case_bottom.stl')
-c = render(half, (0, 190, 17), (0, 0, 17), up=(0, 0, -1), W=900, H=640, fov=22)
-d = render([(trimesh.load('remote_case_assembled.stl'), (0.30, 0.31, 0.33))], (-70, -110, 120), (0, 0, 16))
-try: F = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 22)
-except Exception: F = ImageFont.load_default()
+def shot(items, eye, target, **k):                                     # supersampled
+    k = dict(up=(0, 1, 0), fov=20) | k
+    return render(items, eye, target, W=1800, H=1280, bg=(0.90, 0.905, 0.915), **k).resize((900, 640), Image.LANCZOS)
+C1, C2 = (0.30, 0.31, 0.34), (0.30, 0.31, 0.34)
+two = [(trimesh.load('remote_case_top.stl'), C1), (trimesh.load('remote_case_bottom.stl'), C2)]
+dev = parts('remote_case_bottom.stl')[1:]
+full = two + dev
+a = shot(full, (70, 62, -170), (0, 0, 13))
+b = shot(full + [(T(usbp), (0.85, 0.85, 0.87))], (-165, 45, -70), (-2, 0, 15))
+c = shot(two[1:] + dev, (0, 190, 17), (0, 0, 13), up=(0, 0, -1))
+d = shot(full, (-95, 70, 165), (0, 0, 15))
+F = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 22)
 sheet = Image.new('RGB', (1800, 1280), 'white')
-for im, (x, y), cap in ((a, (0, 0), 'FRONT'), (b, (900, 0), 'KNOB END: USB-C SLOT WITH A CABLE'), (c, (0, 640), 'BOTTOM HALF: BATTERY 4.4 mm PROUD, ROOM 5.2'), (d, (900, 640), 'BACK AND BOTTOM: SMOOTH, ONLY 2 x M2')):
+for im, (x, y), cap in ((a, (0, 0), 'FRONT'), (b, (900, 0), 'KNOB END: OVAL USB-C WINDOW'), (c, (0, 640), 'INSIDE: BATTERY AND CONNECTORS'), (d, (900, 640), 'BACK: SOFT SHAPE, MAGNETS HIDDEN INSIDE')):
     sheet.paste(im, (x, y)); ImageDraw.Draw(sheet).text((x + 18, y + 14), cap, fill=(20, 20, 20), font=F)
 sheet.save('remote_case_views.png'); print('ok')
