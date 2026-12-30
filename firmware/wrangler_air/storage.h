@@ -123,7 +123,7 @@ struct Settings {
       if (p.getBytesLength(k) == sizeof row && p.getBytes(k, row, sizeof row) == sizeof row) memcpy(ptab[t], row, sizeof row);
     }
     psi          = p.getBool ("psi", psi);
-    rot          = p.getUChar("rot", rot) & 3;
+    rot          = p.getUChar("rot2", rot) & 3;   // 0.9.0: a new key, the meaning changed (knob side, panelRot); the old "rot" is left alone
     valve        = p.getBool ("valve", valve); g_valve = valve;
     vcheck       = p.getBool ("vchk", vcheck);
     econfirm     = p.getBool ("econf", econfirm);
@@ -207,7 +207,7 @@ struct Settings {
     for (int t = 0; t < N_TYRE_SIZES; t++) { char k[4] = {'p', 't', (char)('0' + t), 0}; p.putBytes(k, ptab[t], sizeof ptab[t]); }
     p.putFloat("target", target);
     p.putBool ("psi", psi);
-    p.putUChar("rot", rot);
+    p.putUChar("rot2", rot);
     p.putBool ("valve", valve);
     p.putBool ("vchk", vcheck);
     p.putBool ("econf", econfirm);

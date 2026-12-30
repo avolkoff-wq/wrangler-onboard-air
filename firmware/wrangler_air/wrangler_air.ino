@@ -704,6 +704,7 @@ void loop() {
   input::take(steps, b);              // knob and (later) phone through one queue (input.h)
   // the phone back key (0.7.2): in a menu group one level up, on the main screen nothing (the app handles it),
   // anywhere else the same as a hold (each screen's own way back)
+  if (b == input::Btn::BACK && car::openT) { car::openT = 0; b = input::Btn::NONE; }   // back while a card opens: the choice is dropped
   if (b == input::Btn::BACK) {
     if (screen == Screen::MENU && menuGroup >= 0) { menuPos = topPos(menuGroup); menuGroup = -1; b = input::Btn::NONE; }
     else if (screen == Screen::MAIN) b = input::Btn::NONE;
@@ -717,7 +718,7 @@ void loop() {
     steps = 0; b = input::Btn::NONE;
     if (millis() - car::openT >= car::OPEN_MS) {
       const int k = car::openKind, a = car::openArg; car::openT = 0;
-      if (k == 1 && screen == Screen::MAIN) { screen = Screen::MENU; menuPos = 0; menuGroup = -1; sound::menuIn(); }
+      if (k == 1 && screen == Screen::MAIN && pump.state() == PState::IDLE) { screen = Screen::MENU; menuPos = 0; menuGroup = -1; sound::menuIn(); }
       else if (k == 2 && screen == Screen::MENU) menuSelect(a);
     }
   }
