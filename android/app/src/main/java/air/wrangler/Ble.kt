@@ -50,7 +50,8 @@ class Ble(private val ctx: Context, private val listener: Listener) {
                      // firmware 0.8.5: the PURGE position (fitted / selected / valve open / release the knob first), seconds left,
                      // the CLEAN FILTERS note, the wheels of CUSTOM, the engine line while armed (1 off, 2 no voltage, 3 on?)
                      val purgeAvail: Boolean = false, val purge: Boolean = false, val purgeOpen: Boolean = false, val purgeSpent: Boolean = false,
-                     val filters: Boolean = false, val purgeLeft: Int = 0, val wheels: Int = 4, val engLine: Int = 0) {
+                     val filters: Boolean = false, val purgeLeft: Int = 0, val wheels: Int = 4, val engLine: Int = 0,
+                     val menuSel: Boolean = false) {   // 0.9.0: the MENU card of the main carousel is chosen
         /** a run is on: SETTLE .. VENT, and PROBE (9, firmware 0.8.3) */
         val running get() = state in 1..6 || state == 9
     }
@@ -276,7 +277,8 @@ class Ble(private val ctx: Context, private val listener: Listener) {
             if (b.size >= 42) u8(40) else -1, if (b.size >= 42) u8(41) else 0,
             fl and 128 != 0, if (b.size >= 58) FloatArray(8) { s16(42 + 2 * it) / 1000f } else null,
             f2 and 1 != 0, f2 and 2 != 0, f2 and 4 != 0, f2 and 8 != 0, f2 and 16 != 0,
-            if (b.size >= 62) u8(59) else 0, if (b.size >= 62) u8(60) else 4, if (b.size >= 62) u8(61) else 0)
+            if (b.size >= 62) u8(59) else 0, if (b.size >= 62) u8(60) else 4, if (b.size >= 62) u8(61) else 0,
+            f2 and 32 != 0)
     }
 
     private fun status(t: String) = listener.onStatus(t)

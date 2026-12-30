@@ -30,6 +30,7 @@ object Sounds {
         12 to listOf(N(2800, 15, 0)),                                  // compressor tick
         13 to listOf(N(1000, 60, 0)),                                  // valve knock
         14 to List(3) { N(3500, 120, 60) },
+        15 to listOf(N(1300, 22, 40), N(1300, 30, 0)),                  // end of a carousel: MENU / EXIT / BACK (firmware 0.9.0)
         100 to listOf(N(900, 22, 33)),                                 // PURGE rattle, looped (phone only, not a firmware id)
     )
     private val tracks = HashMap<Int, AudioTrack>()

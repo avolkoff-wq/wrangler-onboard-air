@@ -22,9 +22,10 @@ import kotlin.math.min
  *  result : green Done / Already there / orange Off target
  *  error  : a red card with what happened and the live line pressure
  */
-class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}) : View(ctx) {
-    // owner: swipe across the picture to change the preset, like flipping cards: one preset per 70 dp, finger to the
-    // left = the next preset in the list (lower pressure), to the right = the previous one; a haptic tick each
+class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}, private val onPress: () -> Unit = {}) : View(ctx) {
+    // owner: swipe across the picture to change the mode, like flipping cards: one card per 70 dp, finger to the left =
+    // the next card (the first small one, DinMeter 0.9.0: the knob clockwise), to the right = the one before; a haptic
+    // tick each. A tap on a small card turns to it, a tap on the big MENU card opens the menu.
     private var downX = 0f; private var stepped = 0; private var swiping = false
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         val s = state ?: return false
@@ -35,12 +36,21 @@ class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}) : View(ctx)
             android.view.MotionEvent.ACTION_MOVE -> {
                 val want = ((downX - e.x) / step).toInt()
                 if (want != 0) { swiping = true; parent.requestDisallowInterceptTouchEvent(true) }
-                while (stepped < want) { onTurn(-1); stepped++; performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
-                while (stepped > want) { onTurn(1); stepped--; performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+                while (stepped < want) { onTurn(1); stepped++; performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+                while (stepped > want) { onTurn(-1); stepped--; performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
                 return true
             }
+            android.view.MotionEvent.ACTION_UP -> if (!swiping) tap(e.x, e.y)
         }
         return true
+    }
+    private fun tap(x: Float, y: Float) {
+        val s = state ?: return
+        for ((k, rc) in shownCards) if (rc.contains(x, y)) {
+            if (k == 0) { if (ringNow(s) == MENU) { onPress(); performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM) } }
+            else { repeat(k) { onTurn(1) }; performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+            return
+        }
     }
 
     var state: Ble.State? = null
@@ -62,6 +72,18 @@ class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}) : View(ctx)
     companion object {
         val PRESETS = listOf("Highway", "Rough road", "Gravel", "Trail", "Rock", "Sand", "Recovery", "Custom")
         const val PURGE = 8   // the position after CUSTOM, with the valve fitted (firmware 0.8.5 sends it); not a preset
+        const val MENU = 9    // the MENU card of the main carousel (firmware 0.9.0, STATE byte 58 bit 32)
+        /** the main carousel as the DinMeter has it (ui_carousel.h ringList): the presets at or above the lowest target
+         *  (0.5 bar with the valve), PURGE with the valve, MENU */
+        fun ring(s: Ble.State): List<Int> {
+            val min = if (s.purgeAvail) 0.5f else 0f
+            val out = ArrayList<Int>()
+            for (i in 0 until 8) if ((s.presets?.getOrNull(i) ?: 1f) >= min || i == s.preset) out.add(i)
+            if (s.purgeAvail) out.add(PURGE)
+            out.add(MENU)
+            return out
+        }
+        fun ringNow(s: Ble.State) = if (s.menuSel) MENU else if (s.purge) PURGE else s.preset
         const val ORANGE = 0xFFFF9F0A.toInt(); const val BLUE = 0xFF0A84FF.toInt(); const val GREEN = 0xFF30D158.toInt()
         const val RED = 0xFFFF453A.toInt(); const val GREY = 0xFF8E8E93.toInt(); const val GREY2 = 0xFF48484A.toInt()
         const val YELLOW = 0xFFD7FF3A.toInt()
@@ -137,8 +159,93 @@ class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}) : View(ctx)
     // Jeep style (owner): heavy condensed capitals for the name, the numbers and the line under them
     private val jeepFont: Typeface = Typeface.create(Typeface.create("sans-serif-condensed", Typeface.BOLD), 800, false)
     private fun drawIdle(c: Canvas, s: Ble.State, w: Float, h: Float) {
-        val y0 = drawCard(c, s, w, h, null)
-        if (s.purge && s.screen == 0) purgeBelow(c, s, w, h, y0) else idleBelow(c, s, w, h, y0)
+        if (s.screen == 7) { val y0 = drawCard(c, s, w, h, null); idleBelow(c, s, w, h, y0); return }   // the CUSTOM editor
+        val y0 = drawCarousel(c, s, w, h)
+        when {
+            s.menuSel -> menuBelow(c, s, w, h, y0)
+            s.purge && s.screen == 0 -> purgeBelow(c, s, w, h, y0)
+            else -> idleBelow(c, s, w, h, y0)
+        }
+    }
+
+    // ---------- the main carousel (DinMeter 0.9.0) ----------
+    private val tween = CardTween()
+    private val shownCards = ArrayList<Pair<Int, RectF>>()   // what a tap can hit: k (0 big, 1.. small), its box
+    private val rc = RectF()
+    private val CARD = 0xFF1C1C1E.toInt()
+    private fun shortName(mode: Int) = when (mode) { PURGE -> "PURGE"; MENU -> "MENU"; 1 -> "ROUGH"; 6 -> "RECOV"; else -> PRESETS.getOrElse(mode) { "" }.uppercase() }
+    /** the big card and the small ones waiting below it, gliding when the knob moves; returns the y under them */
+    private fun drawCarousel(c: Canvas, s: Ble.State, w: Float, h: Float): Float {
+        val now = android.os.SystemClock.uptimeMillis()
+        val m = 16 * dp; val gap = 10 * dp
+        val cw = w - 2 * m
+        val ch = min(cw * 0.56f, h * 0.36f)
+        val mh = ch * 0.46f; val mw = (cw - 2 * gap) / 2.45f      // two and a bit, like the DinMeter
+        val top = if (h > cw * 1.3f) ((h - ch - mh - 300 * dp) / 2).coerceAtLeast(4 * dp) else 4 * dp
+        val ring = ring(s); val n = ring.size
+        val cur = ring.indexOf(ringNow(s)).coerceAtLeast(0)
+        fun slot(k: Int): RectF = when {
+            k == 0 -> RectF(m, top, m + cw, top + ch)
+            k == n - 1 && n > 2 -> RectF(w + gap, top, w + gap + mw, top + mh)
+            else -> { val x = m + (k - 1) * (mw + gap); RectF(x, top + ch + 12 * dp, x + mw, top + ch + 12 * dp + mh) }
+        }
+        tween.begin()
+        for (i in 0 until n) tween.set(ring[i], slot(((i - cur) % n + n) % n), CardTween.SPRING, now)
+        tween.end()
+        shownCards.clear()
+        for (k in n - 1 downTo 0) {
+            val i = (cur + k) % n; val mode = ring[i]
+            val at = tween.at(mode, now, rc) ?: continue
+            if (at.left > w || at.right < 0) continue
+            val big = at.width() > (mw + cw) / 2                    // drawn as the big card once it is more than halfway there
+            val rad = (if (big) 24f else 16f) * dp
+            c.save()
+            val clip = android.graphics.Path().apply { addRoundRect(at, rad, rad, android.graphics.Path.Direction.CW) }
+            c.clipPath(clip)
+            p.color = CARD; c.drawRect(at, p)
+            val labelH = if (big) 0f else 24 * dp
+            if (mode == MENU) {
+                val q = min(at.height() - labelH, at.width()) * (if (big) 0.62f else 0.78f)
+                MenuIcons.draw(c, "MENU", at.centerX() - q / 2, at.top + (at.height() - labelH - q) / 2, q, CARD)
+            } else {
+                c.translate(at.left, at.top)
+                SceneArt.draw(c, mode, at.width(), at.height() - labelH, time = (now % 3_600_000L) / 1000f, air = mode == PURGE && s.purgeOpen)
+                c.translate(-at.left, -at.top)
+            }
+            c.restore()
+            p.style = Paint.Style.STROKE; p.strokeWidth = 1 * dp; p.color = 0x1AFFFFFF; c.drawRoundRect(at, rad, rad, p); p.style = Paint.Style.FILL
+            if (!big && kotlin.math.abs(tween.scale(mode, now) - 1f) < 0.05f) {   // the label, at rest (it hides in motion, like the DinMeter)
+                p.typeface = jeepFont; p.textSize = 14 * dp; p.letterSpacing = 0.06f; p.color = 0xFFC7C7CC.toInt()
+                val t = shortName(mode); c.drawText(t, at.centerX() - p.measureText(t) / 2, at.bottom - 7 * dp, p); p.letterSpacing = 0f
+            }
+            if (k == 0 && online) {   // link capsule, top left in the big card
+                p.typeface = medium; p.textSize = 12 * dp
+                val lt = "Connected"; val lw = p.measureText(lt)
+                r.set(at.left + 12 * dp, at.top + 12 * dp, at.left + 12 * dp + lw + 30 * dp, at.top + 36 * dp)
+                p.color = 0x66000000; c.drawRoundRect(r, 12 * dp, 12 * dp, p)
+                p.color = GREEN; c.drawCircle(r.left + 12 * dp, r.centerY(), 4 * dp, p)
+                p.color = 0xFFEBEBF5.toInt(); c.drawText(lt, r.left + 22 * dp, r.centerY() + 4.3f * dp, p)
+            }
+            if (k == 0 && mode == MENU) {
+                p.typeface = jeepFont; p.textSize = min(at.height() * 0.28f, 44 * dp); p.letterSpacing = 0.08f; p.color = 0xFFF5F5F7.toInt()
+            }
+            shownCards.add(k to RectF(at))
+        }
+        if (tween.busy(now)) postInvalidateOnAnimation()
+        return top + ch + 12 * dp + mh - 16 * dp
+    }
+    /** MENU chosen on the main carousel: a press opens the menu */
+    private fun menuBelow(c: Canvas, s: Ble.State, w: Float, h: Float, cardBottom: Float) {
+        var y = dots(c, s, w, cardBottom)
+        y += 44 * dp + centre(y, 30f, 38f)
+        p.letterSpacing = 0.08f
+        heavy { centeredF(c, "MENU", y, 34f, 0xFFF5F5F7.toInt()) }
+        y += 40 * dp
+        p.letterSpacing = 0.1f
+        centeredF(c, "PRESS OR TAP THE CARD TO OPEN", y, 15f, GREY)
+        p.letterSpacing = 0f
+        y += 30 * dp
+        centeredF(c, "NOW ${n1(max(0f, s.bar))} $UNIT", y, 15f, GREY)
     }
     /** the scene card on top of every main-screen mode (idle, run, result, error): one style everywhere (owner).
      *  tint: a colour laid over the scene (red on an error); returns the y under the card */
@@ -170,12 +277,8 @@ class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}) : View(ctx)
     }
     /** page dots: eight presets and PURGE with the valve fitted, the swipe affordance; returns their y */
     private fun dots(c: Canvas, s: Ble.State, w: Float, cardBottom: Float): Float {
-        val y = cardBottom + 16 * dp
-        val n = PRESETS.size + (if (s.purgeAvail) 1 else 0); val gap = 14 * dp
-        val at = if (s.purge) PURGE else s.preset
-        val dx0 = w / 2 - gap * (n - 1) / 2
-        for (k in 0 until n) { p.color = if (k == at) Color.WHITE else 0xFF48484A.toInt(); c.drawCircle(dx0 + k * gap, y, 3 * dp, p) }
-        return y
+        // 0.9.0: no page dots, the small cards of the carousel show what comes next
+        return cardBottom + 16 * dp
     }
     /** PURGE (DinMeter 0.8.4): the live line pressure; blue with the seconds left while the valve is held open */
     private fun purgeBelow(c: Canvas, s: Ble.State, w: Float, h: Float, cardBottom: Float) {

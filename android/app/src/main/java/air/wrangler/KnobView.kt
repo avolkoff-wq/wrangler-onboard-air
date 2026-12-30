@@ -34,9 +34,12 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
         set(v) { if (field != v) { field = v; invalidate() } }
     var enabledLink = false
         set(v) { if (field != v) { field = v; invalidate() } }
-    /** the preset shown on the main screen (-1 elsewhere): the dial marks it and the pointer settles on it */
+    /** the card chosen on the main carousel as its place on the dial (-1 elsewhere): the dial marks it and the pointer settles on it */
     var preset = -1
         set(v) { if (field != v) { field = v; invalidate() } }
+    /** the dial codes, clockwise, one per card of the main carousel (firmware 0.9.0: clockwise = the next card) */
+    var dial: Array<String> = arrayOf("HWY", "RGH", "GRV", "TRL", "RCK", "SND", "RCV", "CST", "MNU")
+        set(v) { if (!v.contentEquals(field)) { field = v; invalidate() } }
     /** the VALVE is fitted: a ninth mark, PURGE, one step below CUSTOM */
     var purgeAvail = false
         set(v) { if (field != v) { field = v; invalidate() } }
@@ -67,15 +70,13 @@ class KnobView(ctx: Context, private val onStep: (Int) -> Unit, private val onBu
     private val jeepFont = Typeface.create(Typeface.create("sans-serif-condensed", Typeface.BOLD), 800, false)
     // owner: military style, the button is START / MENU. Engraved preset marks with stencil codes, a heavy steel ring
     // with straight knurling, a matte olive face with a raised pointer fin. No panel plate behind it (owner).
-    private val CODES = arrayOf("CST", "RCV", "SND", "RCK", "TRL", "GRV", "RGH", "HWY")   // dial order, clockwise
-    private val CODES_P = arrayOf("PRG") + CODES
     override fun onDraw(c: Canvas) {
         val R = rad; val x = cx; val y = cy
         val ring = R * 0.74f; val ringIn = R * 0.6f; val face = R * 0.58f
         // no panel plate (owner: remove the square plate): the knob and its marks sit on the black background
         // engraved preset marks and stencil codes
-        val codes = if (purgeAvail) CODES_P else CODES; val last = codes.size - 1
-        val det = if (preset in 0..last) last - preset else -1
+        val codes = dial; val last = codes.size - 1
+        val det = if (preset in 0..last) preset else -1
         p.typeface = jeepFont; p.textSize = R * 0.085f; p.letterSpacing = 0.1f
         for (i in 0..last) {
             val a = Math.toRadians((135 + i * 270.0 / last)); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()

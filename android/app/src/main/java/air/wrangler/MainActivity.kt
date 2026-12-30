@@ -54,7 +54,7 @@ class MainActivity : Activity(), Ble.Listener {
         val cfg = resources.configuration
         val land = cfg.screenWidthDp >= 600 || cfg.screenHeightDp < cfg.screenWidthDp * 1.3f   // TASK.md: 600 dp and wider, two columns
 
-        home = HomeView(this) { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }
+        home = HomeView(this, { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }, { send(Ble.PRESS) })
         mirror = ScreenView(this, { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }, { send(it) })
         menuView = MenuView(this) { send(it) }
         knob = KnobView(this, { send(if (it < 0) Ble.LEFT else Ble.RIGHT) }, { send(it) }, { purgeHold(it) })
@@ -165,6 +165,7 @@ class MainActivity : Activity(), Ble.Listener {
             !onMain -> hintVerb() ?: "SELECT"   // service screens: what the DinMeter's own hint says a press does
             running -> "STOP"
             purge && s.state != 7 -> if (s.purgeOpen) "OPEN" else if (s.purgeSpent) "RELEASE" else "HOLD"
+            s.menuSel && s.screen == 0 -> "MENU"
             s.state == 7 || s.state == 8 -> "OK"
             s.armStage > 0 -> "START"
             else -> "START"
@@ -187,7 +188,12 @@ class MainActivity : Activity(), Ble.Listener {
         // the link capsule moves into the scene card on the main screen (advisor); the top pill stays for search / errors
         pillView.visibility = if (online && onMain) View.GONE else View.VISIBLE
         knob.purgeAvail = s?.purgeAvail == true
-        knob.preset = if (onMain && s != null) (if (s.purge) HomeView.PURGE else s.preset) else -1
+        // the dial: one mark per card of the main carousel, clockwise = the next card (firmware 0.9.0)
+        if (s != null) {
+            val ring = HomeView.ring(s)
+            knob.dial = ring.map { CODES.getOrElse(it) { "?" } }.toTypedArray()
+            knob.preset = if (onMain) ring.indexOf(HomeView.ringNow(s)) else -1
+        } else knob.preset = -1
         knob.busy = s != null && (running || s.armStage > 0 || s.purgeOpen)
         // the preset icon of the main screen: the ICON item of the newest frame
         val key = Link.frame?.items?.firstOrNull { it.kind == Frame.ICON }?.raw
@@ -198,6 +204,7 @@ class MainActivity : Activity(), Ble.Listener {
         }
     }
     private var iconAsked = 0L
+    private val CODES = arrayOf("HWY", "RGH", "GRV", "TRL", "RCK", "SND", "RCV", "CST", "PRG", "MNU")   // by mode: presets, PURGE 8, MENU 9
     /** the groups of the service screen's hint: "PRESS: BACK  HOLD: FILTERS CLEANED" -> [PRESS: BACK, HOLD: FILTERS CLEANED] */
     private fun hintGroups(): List<String> =
         Link.frame?.items.orEmpty().filter { it.kind == Frame.TEXT && it.text.contains(':') && (it.datum and 3) == 1 }
