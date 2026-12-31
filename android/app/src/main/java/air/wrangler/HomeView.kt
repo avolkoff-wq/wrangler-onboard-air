@@ -100,7 +100,7 @@ class HomeView(ctx: Context, private val onTurn: (Int) -> Unit = {}, private val
             5 -> "Pump up first" to "Learn deflate needs at least 1.5 bar"
             6 -> "Low voltage" to "AUX3 (controller power) sagged below 11.5 V"
             7 -> "Valve stuck open" to "Pressure falls while the valve is shut"
-            8 -> "Compressor on" to "Runs without the controller. AUX4 bypass switched on? Else a relay is stuck"
+            8 -> "Compressor on" to "Runs without the controller. AUX4 (compressor start bypass) on? Else a relay is stuck"
             9 -> "Connect hoses" to "Air only in the manifold, no wheels on the line. Compressor not started"
             10 -> "Hose off?" to "Pressure fell while pumping. Check hoses and chucks"
             11 -> "Wheel off?" to "Line fills faster than at the start. A chuck came off a valve"

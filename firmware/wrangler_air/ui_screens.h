@@ -212,7 +212,7 @@ ErrInfo errInfo(PErr e) {
     case PErr::LOW_V:     return {"LOW VOLTAGE", "Below 11.5 V while pumping. Start the engine, then retry.", false};
     case PErr::TIMEOUT:   return {"TIMEOUT", "Run took longer than 8 min. Check hoses and the compressor.", false};
     case PErr::LOW_P:     return {"PUMP UP FIRST", "Learn deflate needs at least 1.5 bar on the line.", false};
-    case PErr::PUMP_ON:   return {"COMPRESSOR ON", "Runs without the controller. AUX4 bypass switched on? Else a relay is stuck.", true};
+    case PErr::PUMP_ON:   return {"COMPRESSOR ON", "Runs without the controller. AUX4 (compressor start bypass) on? Else a relay is stuck.", true};
     case PErr::OVER:      return {"OVER 3.0 BAR", "Line above the cap. Compressor stopped, check the target.", true};
     case PErr::SENSOR:    return {"SENSOR", "No signal from the pressure sensor. Check the sensor cable.", true};
     case PErr::VALVE:     return {"VALVE OPEN", "Pressure falls with the valve shut. Valve stuck or leaking.", true};
@@ -377,7 +377,7 @@ void drawMain() {
       textAt(counts, W() / 2, 198, F_SMALL, C_GREY, top_center);
     }
   }
-  if (pump.state() == PState::ERROR && pump.error() == PErr::PUMP_ON) drawHint("AUX4 BYPASS ON? ELSE A RELAY IS STUCK  press: back", TFT_RED);
+  if (pump.state() == PState::ERROR && pump.error() == PErr::PUMP_ON) drawHint("AUX4 START BYPASS ON? ELSE A RELAY IS STUCK  press: back", TFT_RED);
   else drawHint(pump.busy() ? "press: STOP" : "press: back");
   if (pump.compressorOn()) dlFillCircle(W() - 10, 10, 6, TFT_ORANGE);
   if (pump.valveOpen())    dlFillCircle(W() - 10, 10, 6, TFT_SKYBLUE);
